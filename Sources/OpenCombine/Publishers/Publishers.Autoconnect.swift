@@ -1,31 +1,9 @@
-//
-//  Publishers.Autoconnect.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 18/09/2019.
-//
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
+#endif
 
 extension ConnectablePublisher {
 
-    /// Automates the process of connecting or disconnecting from this connectable
-    /// publisher.
-    ///
-    /// Use `autoconnect()` to simplify working with `ConnectablePublisher` instances,
-    /// such as `TimerPublisher` in `OpenCombineFoundation`.
-    ///
-    /// In the following example, the `Timer.publish()` operator creates
-    /// a `TimerPublisher`, which is a `ConnectablePublisher`. As a result, subscribers
-    /// don’t receive any values until after a call to `connect()`.
-    /// For convenience when working with a single subscriber, the `.autoconnect()`
-    /// operator performs the `connect()` call when attached to by the subscriber.
-    ///
-    ///     cancellable = Timer.publish(every: 1, on: .main, in: .default)
-    ///         .autoconnect()
-    ///         .sink { date in
-    ///             print ("Date now: \(date)")
-    ///         }
-    /// - Returns: A publisher which automatically connects to its upstream connectable
-    ///   publisher.
     public func autoconnect() -> Publishers.Autoconnect<Self> {
         return .init(upstream: self)
     }
@@ -33,10 +11,7 @@ extension ConnectablePublisher {
 
 extension Publishers {
 
-    /// A publisher that automatically connects to an upstream connectable publisher.
-    ///
-    /// This publisher calls `connect()` on the upstream `ConnectablePublisher` when first
-    /// attached to by a subscriber.
+    @safe
     public class Autoconnect<Upstream: ConnectablePublisher>: Publisher {
 
         public typealias Output = Upstream.Output
@@ -45,13 +20,12 @@ extension Publishers {
 
         private enum State {
             case disconnected
-            case connected(refcount: Int, connection: Cancellable)
+            case connected(refcount: Int, connection: any Cancellable)
         }
 
-        /// The publisher from which this publisher receives elements.
         public final let upstream: Upstream
 
-        private let lock = UnfairLock.allocate()
+        private let lock = unsafe UnfairLock.allocate()
 
         private var state = State.disconnected
 
@@ -60,43 +34,44 @@ extension Publishers {
         }
 
         deinit {
-            lock.deallocate()
+            unsafe lock.deallocate()
         }
 
         public func receive<Downstream: Subscriber>(subscriber: Downstream)
-            where Downstream.Input == Output, Downstream.Failure == Failure
-        {
+        where Downstream.Input == Output, Downstream.Failure == Failure {
             let inner = Inner(parent: self, downstream: subscriber)
-            lock.lock()
+            unsafe lock.lock()
             switch state {
-            case let .connected(refcount, connection):
+            case .connected(let refcount, let connection):
                 state = .connected(refcount: refcount + 1, connection: connection)
-                lock.unlock()
+                unsafe lock.unlock()
                 upstream.subscribe(inner)
+
             case .disconnected:
-                lock.unlock()
+                unsafe lock.unlock()
                 upstream.subscribe(inner)
                 let connection = upstream.connect()
-                lock.lock()
+                unsafe lock.lock()
                 state = .connected(refcount: 1, connection: connection)
-                lock.unlock()
+                unsafe lock.unlock()
             }
         }
 
         fileprivate func willCancel() {
-            lock.lock()
+            unsafe lock.lock()
             switch state {
-            case let .connected(refcount, connection):
+            case .connected(let refcount, let connection):
                 if refcount <= 1 {
                     self.state = .disconnected
-                    lock.unlock()
+                    unsafe lock.unlock()
                     connection.cancel()
                 } else {
                     state = .connected(refcount: refcount - 1, connection: connection)
-                    lock.unlock()
+                    unsafe lock.unlock()
                 }
+
             case .disconnected:
-                lock.unlock()
+                unsafe lock.unlock()
             }
         }
     }
@@ -104,13 +79,11 @@ extension Publishers {
 
 extension Publishers.Autoconnect {
 
-    private struct Inner<Downstream: Subscriber>
-        : Subscriber,
-          CustomStringConvertible,
-          CustomReflectable,
-          CustomPlaygroundDisplayConvertible
-        where Downstream.Input == Output, Downstream.Failure == Failure
-    {
+    private struct Inner<Downstream: Subscriber>: Subscriber,
+        CustomStringConvertible,
+        CustomReflectable,
+        CustomPlaygroundDisplayConvertible
+    where Downstream.Input == Output, Downstream.Failure == Failure {
         typealias Input = Upstream.Output
 
         typealias Failure = Upstream.Failure
@@ -121,15 +94,19 @@ extension Publishers.Autoconnect {
 
         private let downstream: Downstream
 
-        fileprivate init(parent: Publishers.Autoconnect<Upstream>,
-                         downstream: Downstream) {
+        fileprivate init(
+            parent: Publishers.Autoconnect<Upstream>,
+            downstream: Downstream
+        ) {
             self.parent = parent
             self.downstream = downstream
         }
 
-        fileprivate func receive(subscription: Subscription) {
-            let sideEffectSubscription = SideEffectSubscription(subscription,
-                                                                parent: parent)
+        fileprivate func receive(subscription: any Subscription) {
+            let sideEffectSubscription = SideEffectSubscription(
+                subscription,
+                parent: parent
+            )
             downstream.receive(subscription: sideEffectSubscription)
         }
 
@@ -146,7 +123,7 @@ extension Publishers.Autoconnect {
         fileprivate var customMirror: Mirror {
             let children: [Mirror.Child] = [
                 ("parent", parent),
-                ("downstream", downstream)
+                ("downstream", downstream),
             ]
             return Mirror(self, children: children)
         }
@@ -154,17 +131,18 @@ extension Publishers.Autoconnect {
         fileprivate var playgroundDescription: Any { return description }
     }
 
-    private struct SideEffectSubscription
-        : Subscription,
-          CustomStringConvertible,
-          CustomPlaygroundDisplayConvertible
+    private struct SideEffectSubscription: Subscription,
+        CustomStringConvertible,
+        CustomPlaygroundDisplayConvertible
     {
         private let parent: Publishers.Autoconnect<Upstream>
 
-        private let upstreamSubscription: Subscription
+        private let upstreamSubscription: any Subscription
 
-        fileprivate init(_ upstreamSubscription: Subscription,
-                         parent: Publishers.Autoconnect<Upstream>) {
+        fileprivate init(
+            _ upstreamSubscription: any Subscription,
+            parent: Publishers.Autoconnect<Upstream>
+        ) {
             self.parent = parent
             self.upstreamSubscription = upstreamSubscription
         }

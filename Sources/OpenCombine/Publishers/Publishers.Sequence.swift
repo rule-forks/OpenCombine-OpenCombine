@@ -1,33 +1,23 @@
-//
-//  Publishers.Sequence.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 19.06.2019.
-//
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
+#endif
 
 extension Publishers {
 
-    /// A publisher that publishes a given sequence of elements.
-    ///
-    /// When the publisher exhausts the elements in the sequence, the next request
-    /// causes the publisher to finish.
-    public struct Sequence<Elements: Swift.Sequence, Failure: Error>: Publisher {
+    public struct Sequence<Elements: Swift.Sequence, Failure: Swift.Error>: Publisher {
 
         public typealias Output = Elements.Element
 
-        /// The sequence of elements to publish.
         public let sequence: Elements
 
-        /// Creates a publisher for a sequence of elements.
-        ///
-        /// - Parameter sequence: The sequence of elements to publish.
         public init(sequence: Elements) {
             self.sequence = sequence
         }
 
         public func receive<Downstream: Subscriber>(subscriber: Downstream)
-            where Failure == Downstream.Failure,
-                  Elements.Element == Downstream.Input
+        where
+            Failure == Downstream.Failure,
+            Elements.Element == Downstream.Input
         {
             let inner = Inner(downstream: subscriber, sequence: sequence)
             if inner.isExhausted {
@@ -43,13 +33,14 @@ extension Publishers {
 
 extension Publishers.Sequence {
 
-    private final class Inner<Downstream: Subscriber, Elements: Sequence, Failure>
-        : Subscription,
-          CustomStringConvertible,
-          CustomReflectable,
-          CustomPlaygroundDisplayConvertible
-        where Downstream.Input == Elements.Element,
-              Downstream.Failure == Failure
+    @safe
+    private final class Inner<Downstream: Subscriber>: Subscription,
+        CustomStringConvertible,
+        CustomReflectable,
+        CustomPlaygroundDisplayConvertible
+    where
+        Downstream.Input == Elements.Element,
+        Downstream.Failure == Failure
     {
 
         typealias Iterator = Elements.Iterator
@@ -61,7 +52,7 @@ extension Publishers.Sequence {
         private var next: Element?
         private var pendingDemand = Subscribers.Demand.none
         private var recursion = false
-        private var lock = UnfairLock.allocate()
+        private var lock = unsafe UnfairLock.allocate()
 
         fileprivate init(downstream: Downstream, sequence: Elements) {
             self.sequence = sequence
@@ -71,7 +62,7 @@ extension Publishers.Sequence {
         }
 
         deinit {
-            lock.deallocate()
+            unsafe lock.deallocate()
         }
 
         fileprivate var isExhausted: Bool {
@@ -91,14 +82,14 @@ extension Publishers.Sequence {
         var playgroundDescription: Any { return description }
 
         func request(_ demand: Subscribers.Demand) {
-            lock.lock()
+            unsafe lock.lock()
             guard downstream != nil else {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             pendingDemand += demand
             if recursion {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
 
@@ -106,14 +97,11 @@ extension Publishers.Sequence {
                 if let current = self.next {
                     pendingDemand -= 1
 
-                    // Combine calls next() while the lock is held.
-                    // It is possible to engineer a custom Sequence that would cause
-                    // a deadlock here, but it would be something insane.
                     let next = iterator.next()
                     recursion = true
-                    lock.unlock()
+                    unsafe lock.unlock()
                     let additionalDemand = downstream.receive(current)
-                    lock.lock()
+                    unsafe lock.lock()
                     recursion = false
                     pendingDemand += additionalDemand
                     self.next = next
@@ -122,20 +110,20 @@ extension Publishers.Sequence {
                 if next == nil {
                     self.downstream = nil
                     self.sequence = nil
-                    lock.unlock()
+                    unsafe lock.unlock()
                     downstream.receive(completion: .finished)
                     return
                 }
             }
 
-            lock.unlock()
+            unsafe lock.unlock()
         }
 
         func cancel() {
-            lock.lock()
+            unsafe lock.lock()
             downstream = nil
             sequence = nil
-            lock.unlock()
+            unsafe lock.unlock()
         }
     }
 }
@@ -173,7 +161,7 @@ extension Publishers.Sequence {
 
     public func tryAllSatisfy(
         _ predicate: (Elements.Element) throws -> Bool
-    ) -> Result<Bool, Error>.OCombine.Publisher {
+    ) -> Result<Bool, any Swift.Error>.OCombine.Publisher {
         return .init(Result { try sequence.allSatisfy(predicate) })
     }
 
@@ -195,7 +183,7 @@ extension Publishers.Sequence {
 
     public func tryContains(
         where predicate: (Elements.Element) throws -> Bool
-    ) -> Result<Bool, Error>.OCombine.Publisher {
+    ) -> Result<Bool, any Swift.Error>.OCombine.Publisher {
         return .init(Result { try sequence.contains(where: predicate) })
     }
 
@@ -250,15 +238,14 @@ extension Publishers.Sequence {
         _ initialResult: Accumulator,
         _ nextPartialResult:
             @escaping (Accumulator, Elements.Element) throws -> Accumulator
-    ) -> Result<Accumulator, Error>.OCombine.Publisher {
+    ) -> Result<Accumulator, any Swift.Error>.OCombine.Publisher {
         return .init(Result { try sequence.reduce(initialResult, nextPartialResult) })
     }
 
     public func replaceNil<ElementOfResult>(
         with output: ElementOfResult
     ) -> Publishers.Sequence<[Elements.Element], Failure>
-        where Elements.Element == ElementOfResult?
-    {
+    where Elements.Element == ElementOfResult? {
         return .init(sequence: sequence.map { $0 ?? output })
     }
 
@@ -268,13 +255,15 @@ extension Publishers.Sequence {
             @escaping (ElementOfResult, Elements.Element) -> ElementOfResult
     ) -> Publishers.Sequence<[ElementOfResult], Failure> {
         var accumulator = initialResult
-        return .init(sequence: sequence.map {
-            accumulator = nextPartialResult(accumulator, $0)
-            return accumulator
-        })
+        return .init(
+            sequence: sequence.map {
+                accumulator = nextPartialResult(accumulator, $0)
+                return accumulator
+            }
+        )
     }
 
-    public func setFailureType<NewFailure: Error>(
+    public func setFailureType<NewFailure: Swift.Error>(
         to error: NewFailure.Type
     ) -> Publishers.Sequence<Elements, NewFailure> {
         return .init(sequence: sequence)
@@ -311,7 +300,7 @@ extension Publishers.Sequence where Failure == Never, Elements.Element: Comparab
     }
 }
 
-extension Publishers.Sequence where Elements: Collection, Failure == Never {
+extension Publishers.Sequence where Elements: Swift.Collection, Failure == Never {
 
     public func first() -> Optional<Elements.Element>.OCombine.Publisher {
         return .init(sequence.first)
@@ -324,7 +313,7 @@ extension Publishers.Sequence where Elements: Collection, Failure == Never {
     }
 }
 
-extension Publishers.Sequence where Elements: Collection {
+extension Publishers.Sequence where Elements: Swift.Collection {
 
     public func count() -> Result<Int, Failure>.OCombine.Publisher {
         return .init(sequence.count)
@@ -387,8 +376,7 @@ extension Publishers.Sequence where Elements: RangeReplaceableCollection {
     public func prepend<OtherSequence: Sequence>(
         _ elements: OtherSequence
     ) -> Publishers.Sequence<Elements, Failure>
-        where OtherSequence.Element == Elements.Element
-    {
+    where OtherSequence.Element == Elements.Element {
         var result = Elements()
         result.reserveCapacity(
             sequence.count + elements.underestimatedCount
@@ -415,8 +403,7 @@ extension Publishers.Sequence where Elements: RangeReplaceableCollection {
     public func append<OtherSequence: Sequence>(
         _ elements: OtherSequence
     ) -> Publishers.Sequence<Elements, Failure>
-        where OtherSequence.Element == Elements.Element
-    {
+    where OtherSequence.Element == Elements.Element {
         var result = sequence
         result.append(contentsOf: elements)
         return .init(sequence: result)

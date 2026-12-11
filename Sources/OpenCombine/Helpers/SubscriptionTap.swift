@@ -1,13 +1,9 @@
-//
-//  SubscriptionTap.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 27.09.2020.
-//
-
 internal struct SubscriptionTap: Subscription, CustomStringConvertible {
 
-    internal let subscription: Subscription
+    internal let subscription: any Subscription
+}
+
+extension SubscriptionTap {
 
     internal var combineIdentifier: CombineIdentifier {
         return subscription.combineIdentifier

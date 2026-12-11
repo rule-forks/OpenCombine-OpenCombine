@@ -1,14 +1,7 @@
-//
-//  SubscriptionStatus.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 21.09.2019.
-//
-
 internal enum SubscriptionStatus {
     case awaitingSubscription
-    case subscribed(Subscription)
-    case pendingTerminal(Subscription)
+    case subscribed(any Subscription)
+    case pendingTerminal(any Subscription)
     case terminal
 }
 
@@ -17,16 +10,18 @@ extension SubscriptionStatus {
         switch self {
         case .awaitingSubscription:
             return true
+
         default:
             return false
         }
     }
 
-    internal var subscription: Subscription? {
+    internal var subscription: any Subscription? {
         switch self {
         case .awaitingSubscription, .terminal:
             return nil
-        case let .subscribed(subscription), let .pendingTerminal(subscription):
+
+        case .subscribed(let subscription), .pendingTerminal(let subscription):
             return subscription
         }
     }

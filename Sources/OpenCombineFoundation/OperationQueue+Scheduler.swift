@@ -1,29 +1,12 @@
-//
-//  OperationQueue+Scheduler.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 14.06.2020.
-//
+public import Foundation
+public import OpenCombine
 
-import Foundation
-import OpenCombine
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
+#endif
 
 extension OperationQueue {
 
-    /// A namespace for disambiguation when both OpenCombine and Combine are imported.
-    ///
-    /// Foundation overlay for Combine extends `OperationQueue` with new methods and
-    /// nested types.
-    /// If you import both OpenCombine and Foundation, you will not be able
-    /// to write `OperationQueue.SchedulerTimeType`,
-    /// because Swift is unable to understand which `SchedulerTimeType`
-    /// you're referring to.
-    ///
-    /// So you have to write `OperationQueue.OCombine.SchedulerTimeType`.
-    ///
-    /// This bug is tracked [here](https://bugs.swift.org/browse/SR-11183).
-    ///
-    /// You can omit this whenever Combine is not available (e. g. on Linux).
     public struct OCombine: Scheduler {
 
         public let queue: OperationQueue
@@ -32,45 +15,30 @@ extension OperationQueue {
             self.queue = queue
         }
 
-        /// The scheduler time type used by the operation queue.
         public struct SchedulerTimeType: Strideable, Codable, Hashable {
 
-            /// The date represented by this type.
             public var date: Date
 
-            /// Initializes a operation queue scheduler time with the given date.
-            ///
-            /// - Parameter date: The date to represent.
             public init(_ date: Date) {
                 self.date = date
             }
 
-            /// Returns the distance to another operation queue scheduler time.
-            ///
-            /// - Parameter other: Another operation queue time.
-            /// - Returns: The time interval between this time and the provided time.
             public func distance(to other: SchedulerTimeType) -> Stride {
                 let absoluteSelf = date.timeIntervalSinceReferenceDate
                 let absoluteOther = other.date.timeIntervalSinceReferenceDate
                 return Stride(absoluteSelf.distance(to: absoluteOther))
             }
 
-            /// Returns an operation queue scheduler time calculated by advancing this
-            /// instance’s time by the given interval.
-            ///
-            /// - Parameter n: A time interval to advance.
-            /// - Returns: An operation queue time advanced by the given interval from
-            ///   this instance’s time.
             public func advanced(by value: Stride) -> SchedulerTimeType {
                 return SchedulerTimeType(date + value.magnitude)
             }
 
-            /// The interval by which operation queue times advance.
             public struct Stride: SchedulerTimeIntervalConvertible,
-                                  Comparable,
-                                  SignedNumeric,
-                                  ExpressibleByFloatLiteral,
-                                  Codable {
+                Comparable,
+                SignedNumeric,
+                ExpressibleByFloatLiteral,
+                Codable
+            {
 
                 public typealias FloatLiteralType = TimeInterval
 
@@ -78,10 +46,8 @@ extension OperationQueue {
 
                 public typealias Magnitude = TimeInterval
 
-                /// The value of this time interval in seconds.
                 public var magnitude: TimeInterval
 
-                /// The value of this time interval in seconds.
                 public var timeInterval: TimeInterval {
                     return magnitude
                 }
@@ -153,27 +119,28 @@ extension OperationQueue {
             }
         }
 
-        /// Options that affect the operation of the operation queue scheduler.
         public struct SchedulerOptions {
         }
 
-        private final class DelayReadyOperation: Operation, Cancellable {
+        @safe
+        private final class DelayReadyOperation: Operation, Cancellable, @unchecked Sendable {
 
+            @safe
             fileprivate final class CancellationContext: Cancellable {
-                let lock = UnfairLock.allocate()
+                let lock = unsafe UnfairLock.allocate()
                 weak var operation: DelayReadyOperation?
 
                 deinit {
-                    lock.deallocate()
+                    unsafe lock.deallocate()
                 }
 
                 func cancel() {
-                    lock.lock()
+                    unsafe lock.lock()
                     guard let operation = self.operation else {
-                        lock.unlock()
+                        unsafe lock.unlock()
                         return
                     }
-                    lock.unlock()
+                    unsafe lock.unlock()
                     operation.action = nil
                     operation.queue = nil
                     operation.context = nil
@@ -184,17 +151,19 @@ extension OperationQueue {
             private static let readySchedulingQueue =
                 DispatchQueue(label: "DelayReadyOperation")
 
-            private let readyFromAfterLock = UnfairLock.allocate()
+            private let readyFromAfterLock = unsafe UnfairLock.allocate()
             private var action: (() -> Void)?
             private var readyFromAfter = false
             private var queue: OperationQueue?
             private let interval: SchedulerTimeType.Stride
             private var context: CancellationContext?
 
-            init(action: @escaping () -> Void,
-                 queue: OperationQueue?,
-                 interval: SchedulerTimeType.Stride,
-                 context: CancellationContext?) {
+            init(
+                action: @escaping () -> Void,
+                queue: OperationQueue?,
+                interval: SchedulerTimeType.Stride,
+                context: CancellationContext?
+            ) {
                 self.action = action
                 self.queue = queue
                 self.interval = interval
@@ -203,17 +172,23 @@ extension OperationQueue {
             }
 
             deinit {
-                readyFromAfterLock.deallocate()
+                unsafe readyFromAfterLock.deallocate()
             }
 
-            static func once(action: @escaping () -> Void,
-                             after: SchedulerTimeType) -> DelayReadyOperation {
-                let operation = DelayReadyOperation(action: action,
-                                                    queue: nil,
-                                                    interval: 0,
-                                                    context: nil)
-                operation.becomeReady(after: after.date.timeIntervalSinceNow,
-                                      from: .now())
+            static func once(
+                action: @escaping () -> Void,
+                after: SchedulerTimeType
+            ) -> DelayReadyOperation {
+                let operation = DelayReadyOperation(
+                    action: action,
+                    queue: nil,
+                    interval: 0,
+                    context: nil
+                )
+                operation.becomeReady(
+                    after: after.date.timeIntervalSinceNow,
+                    from: .now()
+                )
                 return operation
             }
 
@@ -224,12 +199,16 @@ extension OperationQueue {
                 interval: SchedulerTimeType.Stride,
                 context: CancellationContext
             ) -> DelayReadyOperation {
-                let operation = DelayReadyOperation(action: action,
-                                                    queue: queue,
-                                                    interval: interval,
-                                                    context: context)
-                operation.becomeReady(after: after.date.timeIntervalSinceNow,
-                                      from: .now())
+                let operation = DelayReadyOperation(
+                    action: action,
+                    queue: queue,
+                    interval: interval,
+                    context: context
+                )
+                operation.becomeReady(
+                    after: after.date.timeIntervalSinceNow,
+                    from: .now()
+                )
                 return operation
             }
 
@@ -238,25 +217,27 @@ extension OperationQueue {
                 action()
 
                 guard let queue = self.queue.take(),
-                      let context = self.context.take()
+                    let context = self.context.take()
                 else {
                     self.queue = nil
                     self.context = nil
                     return
                 }
 
-                context.lock.lock()
+                unsafe context.lock.lock()
                 if context.operation == nil {
-                    context.lock.unlock()
+                    unsafe context.lock.unlock()
                     return
                 }
-                let nextOperation = DelayReadyOperation(action: action,
-                                                        queue: queue,
-                                                        interval: interval,
-                                                        context: context)
+                let nextOperation = DelayReadyOperation(
+                    action: action,
+                    queue: queue,
+                    interval: interval,
+                    context: context
+                )
                 context.operation = nextOperation
                 queue.addOperation(nextOperation)
-                context.lock.unlock()
+                unsafe context.lock.unlock()
                 nextOperation.becomeReady(after: interval.timeInterval, from: .now())
             }
 
@@ -268,62 +249,64 @@ extension OperationQueue {
             }
 
             private func becomeReady() {
-// Smart key paths don't work with NSOperation in swift-corelibs-foundation prior to
-// Swift 5.1 and on OS version prior to iOS 11.
-// The string key paths work fine everywhere on Darwin platforms.
-#if canImport(Darwin) || swift(<5.1)
-                willChangeValue(forKey: "isReady")
-#else
-                willChangeValue(for: \.isReady)
-#endif
+                #if canImport(Darwin) || swift(<5.1)
+                    willChangeValue(forKey: "isReady")
+                #else
+                    willChangeValue(for: \.isReady)
+                #endif
 
-                readyFromAfterLock.lock()
+                unsafe readyFromAfterLock.lock()
                 readyFromAfter = true
-                readyFromAfterLock.unlock()
+                unsafe readyFromAfterLock.unlock()
 
-// Smart key paths don't work with NSOperation in swift-corelibs-foundation prior to
-// Swift 5.1 and on OS version prior to iOS 11.
-// The string key paths work fine everywhere on Darwin platforms.
-#if canImport(Darwin) || swift(<5.1)
-                didChangeValue(forKey: "isReady")
-#else
-                didChangeValue(for: \.isReady)
-#endif
+                #if canImport(Darwin) || swift(<5.1)
+                    didChangeValue(forKey: "isReady")
+                #else
+                    didChangeValue(for: \.isReady)
+                #endif
             }
 
             override var isReady: Bool {
                 guard super.isReady else { return false }
-                readyFromAfterLock.lock()
-                defer { readyFromAfterLock.unlock() }
+                unsafe readyFromAfterLock.lock()
+                defer { unsafe readyFromAfterLock.unlock() }
                 return readyFromAfter
             }
         }
 
-        public func schedule(options: SchedulerOptions?,
-                             _ action: @escaping () -> Void) {
+        public func schedule(
+            options: SchedulerOptions?,
+            _ action: @escaping () -> Void
+        ) {
             let op = BlockOperation(block: action)
             queue.addOperation(op)
         }
 
-        public func schedule(after date: SchedulerTimeType,
-                             tolerance: SchedulerTimeType.Stride,
-                             options: SchedulerOptions?,
-                             _ action: @escaping () -> Void) {
+        public func schedule(
+            after date: SchedulerTimeType,
+            tolerance: SchedulerTimeType.Stride,
+            options: SchedulerOptions?,
+            _ action: @escaping () -> Void
+        ) {
             let op = DelayReadyOperation.once(action: action, after: date)
             queue.addOperation(op)
         }
 
-        public func schedule(after date: SchedulerTimeType,
-                             interval: SchedulerTimeType.Stride,
-                             tolerance: SchedulerTimeType.Stride,
-                             options: SchedulerOptions?,
-                             _ action: @escaping () -> Void) -> Cancellable {
+        public func schedule(
+            after date: SchedulerTimeType,
+            interval: SchedulerTimeType.Stride,
+            tolerance: SchedulerTimeType.Stride,
+            options: SchedulerOptions?,
+            _ action: @escaping () -> Void
+        ) -> any Cancellable {
             let context = DelayReadyOperation.CancellationContext()
-            let op = DelayReadyOperation.repeating(action: action,
-                                                   after: date,
-                                                   queue: queue,
-                                                   interval: interval,
-                                                   context: context)
+            let op = DelayReadyOperation.repeating(
+                action: action,
+                after: date,
+                queue: queue,
+                interval: interval,
+                context: context
+            )
             context.operation = op
             queue.addOperation(op)
             return AnyCancellable(context)
@@ -338,63 +321,53 @@ extension OperationQueue {
         }
     }
 
-    /// A namespace for disambiguation when both OpenCombine and Foundation are imported.
-    ///
-    /// Foundation overlay for Combine extends `OperationQueue` with new methods and
-    /// nested types.
-    /// If you import both OpenCombine and Foundation, you will not be able
-    /// to write `OperationQueue.main.schedule { doThings() }`,
-    /// because Swift is unable to understand which `schedule` method
-    /// you're referring to.
-    ///
-    /// So you have to write `OperationQueue.main.ocombine.schedule { doThings() }`.
-    ///
-    /// This bug is tracked [here](https://bugs.swift.org/browse/SR-11183).
-    ///
-    /// You can omit this whenever Combine is not available (e. g. on Linux).
     public var ocombine: OCombine {
         return OCombine(self)
     }
 }
 
 #if !canImport(Combine)
-extension OperationQueue: OpenCombine.Scheduler {
+    extension OperationQueue: OpenCombine.Scheduler {
 
-    /// Options that affect the operation of the run loop scheduler.
-    public typealias SchedulerOptions = OCombine.SchedulerOptions
+        public typealias SchedulerOptions = OCombine.SchedulerOptions
 
-    /// The scheduler time type used by the run loop.
-    public typealias SchedulerTimeType = OCombine.SchedulerTimeType
+        public typealias SchedulerTimeType = OCombine.SchedulerTimeType
 
-    public func schedule(options: SchedulerOptions?, _ action: @escaping () -> Void) {
-        ocombine.schedule(options: options, action)
+        public func schedule(options: SchedulerOptions?, _ action: @escaping () -> Void) {
+            ocombine.schedule(options: options, action)
+        }
+
+        public func schedule(
+            after date: SchedulerTimeType,
+            tolerance: SchedulerTimeType.Stride,
+            options: SchedulerOptions?,
+            _ action: @escaping () -> Void
+        ) {
+            ocombine.schedule(after: date, tolerance: tolerance, options: options, action)
+        }
+
+        public func schedule(
+            after date: SchedulerTimeType,
+            interval: SchedulerTimeType.Stride,
+            tolerance: SchedulerTimeType.Stride,
+            options: SchedulerOptions?,
+            _ action: @escaping () -> Void
+        ) -> any Cancellable {
+            return ocombine.schedule(
+                after: date,
+                interval: interval,
+                tolerance: tolerance,
+                options: options,
+                action
+            )
+        }
+
+        public var now: SchedulerTimeType {
+            return ocombine.now
+        }
+
+        public var minimumTolerance: SchedulerTimeType.Stride {
+            return ocombine.minimumTolerance
+        }
     }
-
-    public func schedule(after date: SchedulerTimeType,
-                         tolerance: SchedulerTimeType.Stride,
-                         options: SchedulerOptions?,
-                         _ action: @escaping () -> Void) {
-        ocombine.schedule(after: date, tolerance: tolerance, options: options, action)
-    }
-
-    public func schedule(after date: SchedulerTimeType,
-                         interval: SchedulerTimeType.Stride,
-                         tolerance: SchedulerTimeType.Stride,
-                         options: SchedulerOptions?,
-                         _ action: @escaping () -> Void) -> Cancellable {
-        return ocombine.schedule(after: date,
-                                 interval: interval,
-                                 tolerance: tolerance,
-                                 options: options,
-                                 action)
-    }
-
-    public var now: SchedulerTimeType {
-        return ocombine.now
-    }
-
-    public var minimumTolerance: SchedulerTimeType.Stride {
-        return ocombine.minimumTolerance
-    }
-}
 #endif

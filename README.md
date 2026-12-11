@@ -1,83 +1,27 @@
-# OpenCombine
-[![codecov](https://codecov.io/gh/OpenCombine/OpenCombine/branch/master/graph/badge.svg)](https://codecov.io/gh/OpenCombine/OpenCombine)
-![Language](https://img.shields.io/badge/Swift-5.0-orange.svg)
-[![Cocoapods](https://img.shields.io/cocoapods/v/OpenCombine?color=blue)](https://cocoapods.org/pods/OpenCombine)
+# OpenCombine-OpenCombine
 
-Open-source implementation of Apple's [Combine](https://developer.apple.com/documentation/combine) framework for processing values over time.
+The API of [OpenCombine](https://github.com/OpenCombine/OpenCombine) 0.14.0, over rule.codes. This package is under AGPL 3.0 only (`LICENSE.md`); a commercial licence is sold at https://rule.codes.
 
-The main goal of this project is to provide a compatible, reliable and efficient implementation which can be used on Apple's operating systems before macOS 10.15 and iOS 13, as well as Linux, Windows and WebAssembly.
+Code that is written against OpenCombine builds against this one by changing the package it names. The modules are still `OpenCombine`, `OpenCombineDispatch`, `OpenCombineFoundation` and `OpenCombineShim`, and OpenCombine's own tests pass against it.
 
-| **CI Status** |
-|---|
-|[![Compatibility tests](https://github.com/OpenCombine/OpenCombine/actions/workflows/compatibility_tests.yml/badge.svg)](https://github.com/OpenCombine/OpenCombine/actions/workflows/compatibility_tests.yml)|
-|[![macOS](https://github.com/OpenCombine/OpenCombine/actions/workflows/macos.yml/badge.svg)](https://github.com/OpenCombine/OpenCombine/actions/workflows/macos.yml)|
-|[![Ubuntu](https://github.com/OpenCombine/OpenCombine/actions/workflows/ubuntu.yml/badge.svg)](https://github.com/OpenCombine/OpenCombine/actions/workflows/ubuntu.yml)|
-|[![Windows](https://github.com/OpenCombine/OpenCombine/actions/workflows/windows.yml/badge.svg)](https://github.com/OpenCombine/OpenCombine/actions/workflows/windows.yml)|
-|[![Wasm](https://github.com/OpenCombine/OpenCombine/actions/workflows/wasm.yml/badge.svg)](https://github.com/OpenCombine/OpenCombine/actions/workflows/wasm.yml)|
-
-
-### Installation
-`OpenCombine` contains three public targets: `OpenCombine`, `OpenCombineFoundation` and `OpenCombineDispatch` (the fourth one, `COpenCombineHelpers`, is considered private. Don't import it in your projects).
-
-OpenCombine itself does not have any dependencies. Not even Foundation or Dispatch. If you want to use OpenCombine with Dispatch (for example for using `DispatchQueue` as `Scheduler` for operators like `debounce`, `receive(on:)` etc.), you will need to import both `OpenCombine` and `OpenCombineDispatch`. The same applies to Foundation: if you want to use, for instance, `NotificationCenter` or `URLSession` publishers, you'll need to also import `OpenCombineFoundation`.
-
-If you develop code for multiple platforms, you may find it more convenient to import the
-`OpenCombineShim` module instead. It conditionally re-exports Combine on Apple platforms (if
-available), and all OpenCombine modules on other platforms. You can import `OpenCombineShim` only
-when using SwiftPM. It is not currently available for CocoaPods.
-
-##### Swift Package Manager
-###### Swift Package
-To add `OpenCombine` to your [SwiftPM](https://swift.org/package-manager/) package, add the `OpenCombine` package to the list of package and target dependencies in your `Package.swift` file. `OpenCombineDispatch` and `OpenCombineFoundation` products are currently not supported on WebAssembly. If your project targets WebAssembly exclusively, you should omit them from the list of your dependencies. If it targets multiple platforms including WebAssembly, depend on them only on non-WebAssembly platforms with [conditional target dependencies](https://github.com/apple/swift-evolution/blob/main/proposals/0273-swiftpm-conditional-target-dependencies.md).
+| OpenCombine's name | What gives it here |
+|---|---|
+| `Publisher`, `Subscriber`, `Subscription`, `Scheduler`, the subjects and every operator in `Publishers` | OpenCombine's code: rule.codes has no package that implements Combine's publishers |
+| `DispatchQueue.OCombine`, `RunLoop.OCombine`, `OperationQueue.OCombine` and the Foundation publishers | OpenCombine's code, over Dispatch and Foundation |
+| `OpenCombineShim` | OpenCombine's code: Apple's Combine where it can be imported, OpenCombine elsewhere |
 
 ```swift
-dependencies: [
-    .package(url: "https://github.com/OpenCombine/OpenCombine.git", from: "0.14.0")
-],
-targets: [
-    .target(
-        name: "MyAwesomePackage",
-        dependencies: [
-            "OpenCombine",
-            .product(name: "OpenCombineFoundation", package: "OpenCombine"),
-            .product(name: "OpenCombineDispatch", package: "OpenCombine")
-        ]
-    ),
-]
+.package(url: "https://github.com/rule-forks/OpenCombine-OpenCombine", branch: "main")
+
+.product(name: "OpenCombineShim", package: "OpenCombine-OpenCombine")
 ```
 
-###### Xcode
-`OpenCombine` can also be added as a SwiftPM dependency directly in your Xcode project *(requires Xcode 11 upwards)*.
+Name the branch `main`: there are no version tags until rule.codes' packages have theirs. It builds with Swift 6.4 for Linux and for macOS, iOS, tvOS, watchOS and visionOS 27.
 
-To do so, open Xcode, use **File** → **Swift Packages** → **Add Package Dependency…**, enter the [repository URL](https://github.com/OpenCombine/OpenCombine.git), choose the latest available version, and activate the checkboxes:
+[pointfreeco-combine-schedulers](https://github.com/rule-forks/pointfreeco-combine-schedulers) depends on this one for its trait `OpenCombineSchedulers`.
 
-<p align="center">
-<img alt="Select the OpenCombine and OpenCombineDispatch targets" 
-	src="https://user-images.githubusercontent.com/16309982/67618468-bd379f80-f7f8-11e9-917f-e76e878a1aee.png" width="70%">
-</p>
+On macOS 27, seven of OpenCombine's tests fail against this package and against OpenCombine 0.14.0 itself: four in `DispatchQueueSchedulerTests`, `testMapKeyPathReflection`, and two in `PublisherConcurrencyTests`.
 
-##### CocoaPods
-To add `OpenCombine` to a project using [CocoaPods](https://cocoapods.org/), add `OpenCombine` and `OpenCombineDispatch` to the list of target dependencies in your `Podfile`. 
+## License
 
-```ruby
-pod 'OpenCombine', '~> 0.14.0'
-pod 'OpenCombineDispatch', '~> 0.14.0'
-pod 'OpenCombineFoundation', '~> 0.14.0'
-```
-
-#### Debugger Support
-
-The file `opencombine_lldb.py`  defines some `lldb` type summaries for easier debugging. These type summaries improve the way `lldb` and Xcode display some OpenCombine values.
-
-To use `opencombine_lldb.py`, figure out its full path. Let's say the full path is `~/projects/OpenCombine/opencombine_lldb.py`. Then the following statement to your `~/.lldbinit` file:
-
-    command script import ~/projects/OpenCombine/opencombine_lldb.py
-
-Currently, `opencombine_lldb.py` defines type summaries for these types:
-
-- `Subscribers.Demand`
-- That's all for now.
-
-### Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+The names, documentation and code of OpenCombine are Sergej Jaskiewicz's and OpenCombine's contributors', under the MIT licence in `LICENSE`. This package's own code is under AGPL 3.0 only, in `LICENSE.md`.

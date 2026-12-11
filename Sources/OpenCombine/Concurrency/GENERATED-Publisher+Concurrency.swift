@@ -1,397 +1,327 @@
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃                                                                                     ┃
-// ┃                   Auto-generated from GYB template. DO NOT EDIT!                    ┃
-// ┃                                                                                     ┃
-// ┃                                                                                     ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-//
-//  Publisher+Concurrency.swift
-// 
-//
-//  Created by Sergej Jaskiewicz on 28.08.2021.
-//
-
 #if canImport(_Concurrency) && compiler(>=5.5)
-import _Concurrency
+    public import _Concurrency
+#endif
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
 #endif
 
 #if canImport(_Concurrency) && compiler(>=5.5) || compiler(>=5.5.1)
-extension Publisher where Failure == Never {
+    extension Publisher where Failure == Never {
 
-    /// The elements produced by the publisher, as an asynchronous sequence.
-    ///
-    /// This property provides an `AsyncPublisher`, which allows you to use
-    /// the Swift `async`-`await` syntax to receive the publisher's elements.
-    /// Because `AsyncPublisher` conforms to `AsyncSequence`, you iterate over its
-    /// elements with a `for`-`await`-`in` loop, rather than attaching a subscriber.
-    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-    public var values: AsyncPublisher<Self> {
-        return .init(self)
+        @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+        public var values: AsyncPublisher<Self> {
+            return .init(self)
+        }
     }
-}
 
-/// A publisher that exposes its elements as an asynchronous sequence.
-///
-/// `AsyncPublisher` conforms to `AsyncSequence`, which allows callers to receive
-/// values with the `for`-`await`-`in` syntax, rather than attaching a `Subscriber`.
-///
-/// Use the `values` property of the `Publisher` protocol to wrap an existing publisher
-/// with an instance of this type.
-@available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-public struct AsyncPublisher<Upstream: Publisher>: AsyncSequence
-    where Upstream.Failure == Never
-{
-
-    public typealias Element = Upstream.Output
-
-    /// The iterator that produces elements of the asynchronous publisher sequence.
-    public struct Iterator: AsyncIteratorProtocol {
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    public struct AsyncPublisher<Upstream: Publisher>: AsyncSequence
+    where Upstream.Failure == Never {
 
         public typealias Element = Upstream.Output
 
-        fileprivate let inner: Inner
+        public struct Iterator: AsyncIteratorProtocol {
 
-        /// Produces the next element in the prefix sequence.
-        ///
-        /// - Returns: The next published element, or `nil` if the publisher finishes
-        ///   normally.
-        public mutating func next() async -> Element? {
-            return await withTaskCancellationHandler(
-                operation: { [inner] in await inner.next() },
-                onCancel: { [inner] in inner.cancel() }
-            )
-        }
-    }
+            public typealias Element = Upstream.Output
 
-    /// The type of asynchronous iterator that produces elements of this
-    /// asynchronous sequence.
-    public typealias AsyncIterator = Iterator
+            fileprivate let inner: Inner
 
-    private let publisher: Upstream
-
-    /// Creates a publisher that exposes elements received from an upstream publisher as
-    /// a throwing asynchronous sequence.
-    ///
-    /// - Parameter publisher: An upstream publisher. The asynchronous publisher converts
-    ///   elements received from this publisher into an asynchronous sequence.
-    public init(_ publisher: Upstream) {
-        self.publisher = publisher
-    }
-
-    /// Creates the asynchronous iterator that produces elements of this asynchronous
-    /// sequence.
-    ///
-    /// - Returns: An instance of the `AsyncIterator` type used to produce elements of
-    ///   the asynchronous sequence.
-    public func makeAsyncIterator() -> Iterator {
-        let inner = Iterator.Inner()
-        publisher.subscribe(inner)
-        return Iterator(inner: inner)
-    }
-}
-
-@available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-extension AsyncPublisher.Iterator {
-
-    fileprivate final class Inner: Subscriber, Cancellable {
-        typealias Input = Upstream.Output
-        typealias Failure = Upstream.Failure
-
-        private enum State {
-            case awaitingSubscription
-            case subscribed(Subscription)
-            case terminal
-        }
-
-        private let lock = UnfairLock.allocate()
-        private var pending: [UnsafeContinuation<Input?, Never>] = []
-        private var state = State.awaitingSubscription
-        private var pendingDemand = Subscribers.Demand.none
-
-        deinit {
-            lock.deallocate()
-        }
-
-        func receive(subscription: Subscription) {
-            lock.lock()
-            guard case .awaitingSubscription = state else {
-                lock.unlock()
-                subscription.cancel()
-                return
-            }
-            state = .subscribed(subscription)
-            let pendingDemand = self.pendingDemand
-            self.pendingDemand = .none
-            lock.unlock()
-            if pendingDemand != .none {
-                subscription.request(pendingDemand)
+            public mutating func next() async -> Element? {
+                return await withTaskCancellationHandler(
+                    operation: { [inner] in await inner.next() },
+                    onCancel: { [inner] in inner.cancel() }
+                )
             }
         }
 
-        func receive(_ input: Input) -> Subscribers.Demand {
-            lock.lock()
-            guard case .subscribed = state else {
-                let pending = self.pending.take()
-                lock.unlock()
-                pending.resumeAllWithNil()
+        public typealias AsyncIterator = Iterator
+
+        private let publisher: Upstream
+
+        public init(_ publisher: Upstream) {
+            self.publisher = publisher
+        }
+
+        public func makeAsyncIterator() -> Iterator {
+            let inner = Iterator.Inner()
+            publisher.subscribe(inner)
+            return Iterator(inner: inner)
+        }
+    }
+
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    extension AsyncPublisher.Iterator {
+
+        @safe
+        fileprivate final class Inner: Subscriber, Cancellable {
+            typealias Input = Upstream.Output
+            typealias Failure = Upstream.Failure
+
+            private enum State {
+                case awaitingSubscription
+                case subscribed(any Subscription)
+                case terminal
+            }
+
+            private let lock = unsafe UnfairLock.allocate()
+            private var pending: [UnsafeContinuation<Input?, Never>] = unsafe []
+            private var state = State.awaitingSubscription
+            private var pendingDemand = Subscribers.Demand.none
+
+            deinit {
+                unsafe lock.deallocate()
+            }
+
+            func receive(subscription: any Subscription) {
+                unsafe lock.lock()
+                guard case .awaitingSubscription = state else {
+                    unsafe lock.unlock()
+                    subscription.cancel()
+                    return
+                }
+                state = .subscribed(subscription)
+                let pendingDemand = self.pendingDemand
+                self.pendingDemand = .none
+                unsafe lock.unlock()
+                if pendingDemand != .none {
+                    subscription.request(pendingDemand)
+                }
+            }
+
+            func receive(_ input: Input) -> Subscribers.Demand {
+                unsafe lock.lock()
+                guard case .subscribed = state else {
+                    let pending = unsafe self.pending.take()
+                    unsafe lock.unlock()
+                    unsafe pending.resumeAllWithNil()
+                    return .none
+                }
+                unsafe precondition(!pending.isEmpty, "Received an output without requesting demand")
+                let continuation = unsafe pending.removeFirst()
+                unsafe lock.unlock()
+                unsafe continuation.resume(returning: input)
                 return .none
             }
-            precondition(!pending.isEmpty, "Received an output without requesting demand")
-            let continuation = pending.removeFirst()
-            lock.unlock()
-            continuation.resume(returning: input)
-            return .none
-        }
 
-        func receive(completion: Subscribers.Completion<Failure>) {
-            lock.lock()
-            state = .terminal
-            let pending = self.pending.take()
-            lock.unlock()
-            pending.resumeAllWithNil()
-        }
-
-        func cancel() {
-            lock.lock()
-            let pending = self.pending.take()
-            guard case .subscribed(let subscription) = state else {
+            func receive(completion: Subscribers.Completion<Failure>) {
+                unsafe lock.lock()
                 state = .terminal
-                lock.unlock()
-                pending.resumeAllWithNil()
-                return
+                let pending = unsafe self.pending.take()
+                unsafe lock.unlock()
+                unsafe pending.resumeAllWithNil()
             }
-            state = .terminal
-            lock.unlock()
-            subscription.cancel()
-            pending.resumeAllWithNil()
-        }
 
-        fileprivate func next() async -> Input? {
-            return await withUnsafeContinuation { continuation in
-                lock.lock()
-                switch state {
-                case .awaitingSubscription:
-                    pending.append(continuation)
-                    pendingDemand += 1
-                    lock.unlock()
-                case .subscribed(let subscription):
-                    pending.append(continuation)
-                    lock.unlock()
-                    subscription.request(.max(1))
-                case .terminal:
-                    lock.unlock()
-                    continuation.resume(returning: nil)
+            func cancel() {
+                unsafe lock.lock()
+                let pending = unsafe self.pending.take()
+                guard case .subscribed(let subscription) = state else {
+                    state = .terminal
+                    unsafe lock.unlock()
+                    unsafe pending.resumeAllWithNil()
+                    return
+                }
+                state = .terminal
+                unsafe lock.unlock()
+                subscription.cancel()
+                unsafe pending.resumeAllWithNil()
+            }
+
+            fileprivate func next() async -> Input? {
+                return unsafe await withUnsafeContinuation { continuation in
+                    unsafe lock.lock()
+                    switch state {
+                    case .awaitingSubscription:
+                        unsafe pending.append(continuation)
+                        pendingDemand += 1
+                        unsafe lock.unlock()
+
+                    case .subscribed(let subscription):
+                        unsafe pending.append(continuation)
+                        unsafe lock.unlock()
+                        subscription.request(.max(1))
+
+                    case .terminal:
+                        unsafe lock.unlock()
+                        unsafe continuation.resume(returning: nil)
+                    }
                 }
             }
         }
     }
-}
-extension Publisher {
+    extension Publisher {
 
-    /// The elements produced by the publisher, as a throwing asynchronous sequence.
-    ///
-    /// This property provides an `AsyncThrowingPublisher`, which allows you to use
-    /// the Swift `async`-`await` syntax to receive the publisher's elements.
-    /// Because `AsyncPublisher` conforms to `AsyncSequence`, you iterate over its
-    /// elements with a `for`-`await`-`in` loop, rather than attaching a subscriber.
-    /// If the publisher terminates with an error, the awaiting caller receives the error
-    /// as a `throw`.
-    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-    public var values: AsyncThrowingPublisher<Self> {
-        return .init(self)
+        @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+        public var values: AsyncThrowingPublisher<Self> {
+            return .init(self)
+        }
     }
-}
 
-/// A publisher that exposes its elements as a throwing asynchronous sequence.
-///
-/// `AsyncThrowingPublisher` conforms to `AsyncSequence`, which allows callers to receive
-/// values with the `for`-`await`-`in` syntax, rather than attaching a `Subscriber`.
-/// If the upstream publisher terminates with an error, `AsyncThrowingPublisher` throws
-/// the error to the awaiting caller.
-///
-/// Use the `values` property of the `Publisher` protocol to wrap an existing publisher
-/// with an instance of this type.
-@available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-public struct AsyncThrowingPublisher<Upstream: Publisher>: AsyncSequence
-{
-
-    public typealias Element = Upstream.Output
-
-    /// The iterator that produces elements of the asynchronous publisher sequence.
-    public struct Iterator: AsyncIteratorProtocol {
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    public struct AsyncThrowingPublisher<Upstream: Publisher>: AsyncSequence {
 
         public typealias Element = Upstream.Output
 
-        fileprivate let inner: Inner
+        public struct Iterator: AsyncIteratorProtocol {
 
-        /// Produces the next element in the prefix sequence.
-        ///
-        /// - Returns: The next published element, or `nil` if the publisher finishes
-        ///   normally.
-        ///   If the publisher terminates with an error, the call point receives
-        ///   the error as a `throw`.
-        public mutating func next() async throws -> Element? {
-            return try await withTaskCancellationHandler(
-                operation: { [inner] in try await inner.next() },
-                onCancel: { [inner] in inner.cancel() }
-            )
-        }
-    }
+            public typealias Element = Upstream.Output
 
-    /// The type of asynchronous iterator that produces elements of this
-    /// asynchronous sequence.
-    public typealias AsyncIterator = Iterator
+            fileprivate let inner: Inner
 
-    private let publisher: Upstream
-
-    /// Creates a publisher that exposes elements received from an upstream publisher as
-    /// an asynchronous sequence.
-    ///
-    /// - Parameter publisher: An upstream publisher. The asynchronous publisher converts
-    ///   elements received from this publisher into an asynchronous sequence.
-    public init(_ publisher: Upstream) {
-        self.publisher = publisher
-    }
-
-    /// Creates the asynchronous iterator that produces elements of this asynchronous
-    /// sequence.
-    ///
-    /// - Returns: An instance of the `AsyncIterator` type used to produce elements of
-    ///   the asynchronous sequence.
-    public func makeAsyncIterator() -> Iterator {
-        let inner = Iterator.Inner()
-        publisher.subscribe(inner)
-        return Iterator(inner: inner)
-    }
-}
-
-@available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-extension AsyncThrowingPublisher.Iterator {
-
-    fileprivate final class Inner: Subscriber, Cancellable {
-        typealias Input = Upstream.Output
-        typealias Failure = Upstream.Failure
-
-        private enum State {
-            case awaitingSubscription
-            case subscribed(Subscription)
-            case terminal(Error?)
-        }
-
-        private let lock = UnfairLock.allocate()
-        private var pending: [UnsafeContinuation<Input?, Error>] = []
-        private var state = State.awaitingSubscription
-        private var pendingDemand = Subscribers.Demand.none
-
-        deinit {
-            lock.deallocate()
-        }
-
-        func receive(subscription: Subscription) {
-            lock.lock()
-            guard case .awaitingSubscription = state else {
-                lock.unlock()
-                subscription.cancel()
-                return
-            }
-            state = .subscribed(subscription)
-            let pendingDemand = self.pendingDemand
-            self.pendingDemand = .none
-            lock.unlock()
-            if pendingDemand != .none {
-                subscription.request(pendingDemand)
+            public mutating func next() async throws -> Element? {
+                return try await withTaskCancellationHandler(
+                    operation: { [inner] in try await inner.next() },
+                    onCancel: { [inner] in inner.cancel() }
+                )
             }
         }
 
-        func receive(_ input: Input) -> Subscribers.Demand {
-            lock.lock()
-            guard case .subscribed = state else {
-                let pending = self.pending.take()
-                lock.unlock()
-                pending.resumeAllWithNil()
+        public typealias AsyncIterator = Iterator
+
+        private let publisher: Upstream
+
+        public init(_ publisher: Upstream) {
+            self.publisher = publisher
+        }
+
+        public func makeAsyncIterator() -> Iterator {
+            let inner = Iterator.Inner()
+            publisher.subscribe(inner)
+            return Iterator(inner: inner)
+        }
+    }
+
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    extension AsyncThrowingPublisher.Iterator {
+
+        @safe
+        fileprivate final class Inner: Subscriber, Cancellable {
+            typealias Input = Upstream.Output
+            typealias Failure = Upstream.Failure
+
+            private enum State {
+                case awaitingSubscription
+                case subscribed(any Subscription)
+                case terminal(any Swift.Error?)
+            }
+
+            private let lock = unsafe UnfairLock.allocate()
+            private var pending: [UnsafeContinuation<Input?, any Swift.Error>] = unsafe []
+            private var state = State.awaitingSubscription
+            private var pendingDemand = Subscribers.Demand.none
+
+            deinit {
+                unsafe lock.deallocate()
+            }
+
+            func receive(subscription: any Subscription) {
+                unsafe lock.lock()
+                guard case .awaitingSubscription = state else {
+                    unsafe lock.unlock()
+                    subscription.cancel()
+                    return
+                }
+                state = .subscribed(subscription)
+                let pendingDemand = self.pendingDemand
+                self.pendingDemand = .none
+                unsafe lock.unlock()
+                if pendingDemand != .none {
+                    subscription.request(pendingDemand)
+                }
+            }
+
+            func receive(_ input: Input) -> Subscribers.Demand {
+                unsafe lock.lock()
+                guard case .subscribed = state else {
+                    let pending = unsafe self.pending.take()
+                    unsafe lock.unlock()
+                    unsafe pending.resumeAllWithNil()
+                    return .none
+                }
+                unsafe precondition(!pending.isEmpty, "Received an output without requesting demand")
+                let continuation = unsafe pending.removeFirst()
+                unsafe lock.unlock()
+                unsafe continuation.resume(returning: input)
                 return .none
             }
-            precondition(!pending.isEmpty, "Received an output without requesting demand")
-            let continuation = pending.removeFirst()
-            lock.unlock()
-            continuation.resume(returning: input)
-            return .none
-        }
 
-        func receive(completion: Subscribers.Completion<Failure>) {
-            lock.lock()
-            switch state {
-            case .awaitingSubscription, .subscribed:
-                if let continuation = pending.first {
-                    state = .terminal(nil)
-                    let remaining = pending.take().dropFirst()
-                    lock.unlock()
-                    switch completion {
-                    case .finished:
-                        continuation.resume(returning: nil)
-                    case .failure(let error):
-                        continuation.resume(throwing: error)
-                    }
-                    remaining.resumeAllWithNil()
-                } else {
-                    state = .terminal(completion.failure)
-                    lock.unlock()
-                }
-            case .terminal:
-                let pending = self.pending.take()
-                lock.unlock()
-                pending.resumeAllWithNil()
-            }
-        }
-
-        func cancel() {
-            lock.lock()
-            let pending = self.pending.take()
-            guard case .subscribed(let subscription) = state else {
-                state = .terminal(nil)
-                lock.unlock()
-                pending.resumeAllWithNil()
-                return
-            }
-            state = .terminal(nil)
-            lock.unlock()
-            subscription.cancel()
-            pending.resumeAllWithNil()
-        }
-
-        fileprivate func next() async throws -> Input? {
-            return try await withUnsafeThrowingContinuation { continuation in
-                lock.lock()
+            func receive(completion: Subscribers.Completion<Failure>) {
+                unsafe lock.lock()
                 switch state {
-                case .awaitingSubscription:
-                    pending.append(continuation)
-                    pendingDemand += 1
-                    lock.unlock()
-                case .subscribed(let subscription):
-                    pending.append(continuation)
-                    lock.unlock()
-                    subscription.request(.max(1))
-                case .terminal(nil):
-                    lock.unlock()
-                    continuation.resume(returning: nil)
-                case .terminal(let error?):
+                case .awaitingSubscription, .subscribed:
+                    if let continuation = unsafe pending.first {
+                        state = .terminal(nil)
+                        let remaining = unsafe pending.take().dropFirst()
+                        unsafe lock.unlock()
+                        switch completion {
+                        case .finished:
+                            unsafe continuation.resume(returning: nil)
+
+                        case .failure(let error):
+                            unsafe continuation.resume(throwing: error)
+                        }
+                        unsafe remaining.resumeAllWithNil()
+                    } else {
+                        state = .terminal(completion.failure)
+                        unsafe lock.unlock()
+                    }
+
+                case .terminal:
+                    let pending = unsafe self.pending.take()
+                    unsafe lock.unlock()
+                    unsafe pending.resumeAllWithNil()
+                }
+            }
+
+            func cancel() {
+                unsafe lock.lock()
+                let pending = unsafe self.pending.take()
+                guard case .subscribed(let subscription) = state else {
                     state = .terminal(nil)
-                    lock.unlock()
-                    continuation.resume(throwing: error)
+                    unsafe lock.unlock()
+                    unsafe pending.resumeAllWithNil()
+                    return
+                }
+                state = .terminal(nil)
+                unsafe lock.unlock()
+                subscription.cancel()
+                unsafe pending.resumeAllWithNil()
+            }
+
+            fileprivate func next() async throws -> Input? {
+                return unsafe try await withUnsafeThrowingContinuation { continuation in
+                    unsafe lock.lock()
+                    switch state {
+                    case .awaitingSubscription:
+                        unsafe pending.append(continuation)
+                        pendingDemand += 1
+                        unsafe lock.unlock()
+
+                    case .subscribed(let subscription):
+                        unsafe pending.append(continuation)
+                        unsafe lock.unlock()
+                        subscription.request(.max(1))
+
+                    case .terminal(nil):
+                        unsafe lock.unlock()
+                        unsafe continuation.resume(returning: nil)
+
+                    case .terminal(let error?):
+                        state = .terminal(nil)
+                        unsafe lock.unlock()
+                        unsafe continuation.resume(throwing: error)
+                    }
                 }
             }
         }
     }
-}
 
-@available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-extension Sequence {
-    fileprivate func resumeAllWithNil<Output, Failure: Error>()
-        where Element == UnsafeContinuation<Output?, Failure>
-    {
-        for continuation in self {
-            continuation.resume(returning: nil)
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    extension Sequence {
+        fileprivate func resumeAllWithNil<Output, Failure: Swift.Error>()
+        where Element == UnsafeContinuation<Output?, Failure> {
+            for unsafe continuation in self {
+                unsafe continuation.resume(returning: nil)
+            }
         }
     }
-}
 #endif

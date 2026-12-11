@@ -1,24 +1,13 @@
-//
-//  Subscribers.Completion.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 11.06.2019.
-//
-
 #if canImport(_Concurrency) && compiler(>=5.5)
-import _Concurrency
+    import _Concurrency
 #endif
 
 extension Subscribers {
 
-    /// A signal that a publisher doesn’t produce additional elements, either due to
-    /// normal completion or an error.
-    public enum Completion<Failure: Error> {
+    public enum Completion<Failure: Swift.Error> {
 
-        /// The publisher finished normally.
         case finished
 
-        /// The publisher stopped publishing due to the indicated error.
         case failure(Failure)
     }
 }
@@ -28,7 +17,7 @@ extension Subscribers.Completion: Equatable where Failure: Equatable {}
 extension Subscribers.Completion: Hashable where Failure: Hashable {}
 
 #if canImport(_Concurrency) && compiler(>=5.5) || compiler(>=5.5.1)
-extension Subscribers.Completion: Sendable {}
+    extension Subscribers.Completion: Sendable {}
 #endif
 
 extension Subscribers.Completion {
@@ -40,11 +29,12 @@ extension Subscribers.Completion {
 
 extension Subscribers.Completion: Encodable where Failure: Encodable {
 
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case .finished:
             try container.encode(true, forKey: .success)
+
         case .failure(let error):
             try container.encode(false, forKey: .success)
             try container.encode(error, forKey: .error)
@@ -53,7 +43,7 @@ extension Subscribers.Completion: Encodable where Failure: Encodable {
 }
 
 extension Subscribers.Completion: Decodable where Failure: Decodable {
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let success = try container.decode(Bool.self, forKey: .success)
         if success {
@@ -67,13 +57,11 @@ extension Subscribers.Completion: Decodable where Failure: Decodable {
 
 extension Subscribers.Completion {
 
-    /// Erases the `Failure` type to `Swift.Error`. This function exists
-    /// because in Swift user-defined generic types are always
-    /// [invariant](https://en.wikipedia.org/wiki/Covariance_and_contravariance_(computer_science)).
-    internal func eraseError() -> Subscribers.Completion<Error> {
+    internal func eraseError() -> Subscribers.Completion<any Swift.Error> {
         switch self {
         case .finished:
             return .finished
+
         case .failure(let error):
             return .failure(error)
         }
@@ -83,6 +71,7 @@ extension Subscribers.Completion {
         switch self {
         case .finished:
             return nil
+
         case .failure(let failure):
             return failure
         }

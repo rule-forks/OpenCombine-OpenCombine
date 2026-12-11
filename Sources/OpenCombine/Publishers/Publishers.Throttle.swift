@@ -1,61 +1,22 @@
-//
-//  Publishers.Throttle.swift
-//  
-//
-//  Created by Stuart Austin on 14/11/2020.
-//
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
+#endif
 
 extension Publisher {
-    // swiftlint:disable generic_type_name line_length
+    // swiftlint:disable line_length
 
-    /// Publishes either the most-recent or first element published by the upstream
-    /// publisher in the specified time interval.
-    ///
-    /// Use `throttle(for:scheduler:latest:`` to selectively republish elements from
-    /// an upstream publisher during an interval you specify. Other elements received from
-    /// the upstream in the throttling interval aren’t republished.
-    ///
-    /// In the example below, a `Timer.TimerPublisher` produces elements on 3-second
-    /// intervals; the `throttle(for:scheduler:latest:)` operator delivers the first
-    /// event, then republishes only the latest event in the following ten second
-    /// intervals:
-    ///
-    ///     cancellable = Timer.publish(every: 3.0, on: .main, in: .default)
-    ///         .autoconnect()
-    ///         .print("\(Date().description)")
-    ///         .throttle(for: 10.0, scheduler: RunLoop.main, latest: true)
-    ///         .sink(
-    ///             receiveCompletion: { print ("Completion: \($0).") },
-    ///             receiveValue: { print("Received Timestamp \($0).") }
-    ///          )
-    ///
-    ///     // Prints:
-    ///     //    Publish at: 2020-03-19 18:26:54 +0000: receive value: (2020-03-19 18:26:57 +0000)
-    ///     //    Received Timestamp 2020-03-19 18:26:57 +0000.
-    ///     //    Publish at: 2020-03-19 18:26:54 +0000: receive value: (2020-03-19 18:27:00 +0000)
-    ///     //    Publish at: 2020-03-19 18:26:54 +0000: receive value: (2020-03-19 18:27:03 +0000)
-    ///     //    Publish at: 2020-03-19 18:26:54 +0000: receive value: (2020-03-19 18:27:06 +0000)
-    ///     //    Publish at: 2020-03-19 18:26:54 +0000: receive value: (2020-03-19 18:27:09 +0000)
-    ///     //    Received Timestamp 2020-03-19 18:27:09 +0000.
-    ///
-    /// - Parameters:
-    ///   - interval: The interval at which to find and emit either the most recent or
-    ///     the first element, expressed in the time system of the scheduler.
-    ///   - scheduler: The scheduler on which to publish elements.
-    ///   - latest: A Boolean value that indicates whether to publish the most recent
-    ///     element. If `false`, the publisher emits the first element received during
-    ///     the interval.
-    /// - Returns: A publisher that emits either the most-recent or first element received
-    ///   during the specified interval.
-    public func throttle<S>(for interval: S.SchedulerTimeType.Stride,
-                            scheduler: S,
-                            latest: Bool) -> Publishers.Throttle<Self, S>
-    where S: Scheduler
-    {
-        return .init(upstream: self,
-                     interval: interval,
-                     scheduler: scheduler,
-                     latest: latest)
+    public func throttle<S>(
+        for interval: S.SchedulerTimeType.Stride,
+        scheduler: S,
+        latest: Bool
+    ) -> Publishers.Throttle<Self, S>
+    where S: Scheduler {
+        return .init(
+            upstream: self,
+            interval: interval,
+            scheduler: scheduler,
+            latest: latest
+        )
     }
 
     // swiftlint:enable generic_type_name line_length
@@ -63,39 +24,27 @@ extension Publisher {
 
 extension Publishers {
 
-    /// A publisher that publishes either the most-recent or first element published by
-    /// the upstream publisher in a specified time interval.
     public struct Throttle<Upstream, Context>: Publisher
-    where Upstream: Publisher, Context: Scheduler
-    {
+    where Upstream: Publisher, Context: Scheduler {
 
-        /// The kind of values published by this publisher.
         public typealias Output = Upstream.Output
 
-        /// The kind of errors this publisher might publish.
-        ///
-        /// Use `Never` if this `Publisher` does not publish errors.
         public typealias Failure = Upstream.Failure
 
-        /// The publisher from which this publisher receives elements.
         public let upstream: Upstream
 
-        /// The interval in which to find and emit the most recent element.
         public let interval: Context.SchedulerTimeType.Stride
 
-        /// The scheduler on which to publish elements.
         public let scheduler: Context
 
-        /// A Boolean value indicating whether to publish the most recent element.
-        ///
-        /// If `false`, the publisher emits the first element received during
-        /// the interval.
         public let latest: Bool
 
-        public init(upstream: Upstream,
-                    interval: Context.SchedulerTimeType.Stride,
-                    scheduler: Context,
-                    latest: Bool) {
+        public init(
+            upstream: Upstream,
+            interval: Context.SchedulerTimeType.Stride,
+            scheduler: Context,
+            latest: Bool
+        ) {
 
             self.upstream = upstream
             self.interval = interval
@@ -103,56 +52,44 @@ extension Publishers {
             self.latest = latest
         }
 
-        // swiftlint:disable generic_type_name
-
-        /// Attaches the specified subscriber to this publisher.
-        ///
-        /// Implementations of ``Publisher`` must implement this method.
-        ///
-        /// The provided implementation of ``Publisher/subscribe(_:)-4u8kn``calls
-        /// this method.
-        ///
-        /// - Parameter subscriber: The subscriber to attach to this ``Publisher``,
-        ///     after which it can receive values.
         public func receive<S>(subscriber: S)
-        where S: Subscriber, Upstream.Failure == S.Failure, Upstream.Output == S.Input
-        {
-            let inner = Inner(interval: interval,
-                              scheduler: scheduler,
-                              latest: latest,
-                              downstream: subscriber)
+        where S: Subscriber, Upstream.Failure == S.Failure, Upstream.Output == S.Input {
+            let inner = Inner(
+                interval: interval,
+                scheduler: scheduler,
+                latest: latest,
+                downstream: subscriber
+            )
             upstream.subscribe(inner)
         }
 
-        // swiftlint:enable generic_type_name
     }
 }
 
 extension Publishers.Throttle {
-    private final class Inner<Downstream: Subscriber>
-    : Subscriber,
-      Subscription,
-      CustomStringConvertible,
-      CustomReflectable,
-      CustomPlaygroundDisplayConvertible
-    where Downstream.Input == Upstream.Output, Downstream.Failure == Upstream.Failure
-    {
+    @safe
+    private final class Inner<Downstream: Subscriber>: Subscriber,
+        Subscription,
+        CustomStringConvertible,
+        CustomReflectable,
+        CustomPlaygroundDisplayConvertible
+    where Downstream.Input == Upstream.Output, Downstream.Failure == Upstream.Failure {
         typealias Input = Upstream.Output
         typealias Failure = Upstream.Failure
 
         private enum State {
             case awaitingSubscription(Downstream)
-            case subscribed(Subscription, Downstream)
-            case pendingTerminal(Subscription, Downstream)
+            case subscribed(any Subscription, Downstream)
+            case pendingTerminal(any Subscription, Downstream)
             case terminal
         }
 
-        private let lock = UnfairLock.allocate()
+        private let lock = unsafe UnfairLock.allocate()
         private let interval: Context.SchedulerTimeType.Stride
         private let scheduler: Context
         private let latest: Bool
         private var state: State
-        private let downstreamLock = UnfairRecursiveLock.allocate()
+        private let downstreamLock = unsafe UnfairRecursiveLock.allocate()
 
         private var lastEmissionTime: Context.SchedulerTimeType?
 
@@ -163,10 +100,12 @@ extension Publishers.Throttle {
 
         private var lastTime: Context.SchedulerTimeType
 
-        init(interval: Context.SchedulerTimeType.Stride,
-             scheduler: Context,
-             latest: Bool,
-             downstream: Downstream) {
+        init(
+            interval: Context.SchedulerTimeType.Stride,
+            scheduler: Context,
+            latest: Bool,
+            downstream: Downstream
+        ) {
             self.state = .awaitingSubscription(downstream)
             self.interval = interval
             self.scheduler = scheduler
@@ -176,33 +115,33 @@ extension Publishers.Throttle {
         }
 
         deinit {
-            lock.deallocate()
-            downstreamLock.deallocate()
+            unsafe lock.deallocate()
+            unsafe downstreamLock.deallocate()
         }
 
-        func receive(subscription: Subscription) {
-            lock.lock()
-            guard case let .awaitingSubscription(downstream) = state else {
-                lock.unlock()
+        func receive(subscription: any Subscription) {
+            unsafe lock.lock()
+            guard case .awaitingSubscription(let downstream) = state else {
+                unsafe lock.unlock()
                 subscription.cancel()
                 return
             }
             self.lastTime = scheduler.now
 
             state = .subscribed(subscription, downstream)
-            lock.unlock()
+            unsafe lock.unlock()
 
             subscription.request(.unlimited)
 
-            downstreamLock.lock()
+            unsafe downstreamLock.lock()
             downstream.receive(subscription: self)
-            downstreamLock.unlock()
+            unsafe downstreamLock.unlock()
         }
 
         func receive(_ input: Input) -> Subscribers.Demand {
-            lock.lock()
+            unsafe lock.lock()
             guard case .subscribed = state else {
-                lock.unlock()
+                unsafe lock.unlock()
                 return .none
             }
 
@@ -210,7 +149,7 @@ extension Publishers.Throttle {
             self.lastTime = lastTime
 
             guard demand > .none else {
-                lock.unlock()
+                unsafe lock.unlock()
                 return .none
             }
 
@@ -218,7 +157,7 @@ extension Publishers.Throttle {
 
             if hasScheduledOutput && latest {
                 pendingInput = input
-                lock.unlock()
+                unsafe lock.unlock()
             } else if !hasScheduledOutput {
                 let minimumEmissionTime =
                     lastEmissionTime.map { $0.advanced(by: interval) }
@@ -229,7 +168,7 @@ extension Publishers.Throttle {
                 demand -= 1
 
                 pendingInput = input
-                lock.unlock()
+                unsafe lock.unlock()
 
                 let action: () -> Void = { [weak self] in
                     self?.scheduledEmission()
@@ -241,16 +180,16 @@ extension Publishers.Throttle {
                     scheduler.schedule(after: emissionTime, action)
                 }
             } else {
-                lock.unlock()
+                unsafe lock.unlock()
             }
 
             return .none
         }
 
         func receive(completion: Subscribers.Completion<Failure>) {
-            lock.lock()
-            guard case let .subscribed(subscription, downstream) = state else {
-                lock.unlock()
+            unsafe lock.lock()
+            guard case .subscribed(let subscription, let downstream) = state else {
+                unsafe lock.unlock()
                 return
             }
             let lastTime = scheduler.now
@@ -261,30 +200,31 @@ extension Publishers.Throttle {
 
             if hasScheduledOutput && pendingCompletion == nil {
                 pendingCompletion = completion
-                lock.unlock()
+                unsafe lock.unlock()
             } else if !hasScheduledOutput {
                 pendingCompletion = completion
-                lock.unlock()
+                unsafe lock.unlock()
 
                 scheduler.schedule { [weak self] in
                     self?.scheduledEmission()
                 }
             } else {
-                lock.unlock()
+                unsafe lock.unlock()
             }
         }
 
         private func scheduledEmission() {
-            lock.lock()
+            unsafe lock.lock()
 
             let downstream: Downstream
 
             switch state {
             case .awaitingSubscription, .terminal:
-                lock.unlock()
+                unsafe lock.unlock()
                 return
-            case let .subscribed(_, foundDownstream),
-                 let .pendingTerminal(_, foundDownstream):
+
+            case .subscribed(_, let foundDownstream),
+                .pendingTerminal(_, let foundDownstream):
                 downstream = foundDownstream
             }
 
@@ -299,9 +239,9 @@ extension Publishers.Throttle {
                 state = .terminal
             }
 
-            lock.unlock()
+            unsafe lock.unlock()
 
-            downstreamLock.lock()
+            unsafe downstreamLock.lock()
 
             let newDemand: Subscribers.Demand
             if let input = pendingInput {
@@ -313,39 +253,40 @@ extension Publishers.Throttle {
             if let completion = pendingCompletion {
                 downstream.receive(completion: completion)
             }
-            downstreamLock.unlock()
+            unsafe downstreamLock.unlock()
 
             guard newDemand > 0 else { return }
-            self.lock.lock()
+            unsafe self.lock.lock()
             demand += newDemand
-            self.lock.unlock()
+            unsafe self.lock.unlock()
         }
 
         func request(_ demand: Subscribers.Demand) {
             guard demand > 0 else { return }
-            lock.lock()
+            unsafe lock.lock()
             guard case .subscribed = state else {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             self.demand += demand
-            lock.unlock()
+            unsafe lock.unlock()
         }
 
         func cancel() {
-            lock.lock()
+            unsafe lock.lock()
 
-            let subscription: Subscription?
+            let subscription: any Subscription?
             switch state {
-            case let .subscribed(existingSubscription, _),
-                 let .pendingTerminal(existingSubscription, _):
+            case .subscribed(let existingSubscription, _),
+                .pendingTerminal(let existingSubscription, _):
                 subscription = existingSubscription
+
             case .awaitingSubscription, .terminal:
                 subscription = nil
             }
 
             state = .terminal
-            lock.unlock()
+            unsafe lock.unlock()
 
             subscription?.cancel()
         }

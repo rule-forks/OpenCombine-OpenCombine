@@ -1,60 +1,60 @@
-//
-//  SubjectSubscriber.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 16/09/2019.
-//
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
+#endif
+@safe
 
-internal final class SubjectSubscriber<Downstream: Subject>
-    : Subscriber,
-      CustomStringConvertible,
-      CustomReflectable,
-      CustomPlaygroundDisplayConvertible,
-      Subscription
+internal final class SubjectSubscriber<Downstream: Subject>: Subscriber,
+    CustomStringConvertible,
+    CustomReflectable,
+    CustomPlaygroundDisplayConvertible,
+    Subscription
 {
-    private let lock = UnfairLock.allocate()
+    private let lock = unsafe UnfairLock.allocate()
     private weak var downstreamSubject: Downstream?
-    private var upstreamSubscription: Subscription?
-
-    private var isCancelled: Bool { return downstreamSubject == nil }
+    private var upstreamSubscription: any Subscription?
 
     internal init(_ parent: Downstream) {
         self.downstreamSubject = parent
     }
 
     deinit {
-        lock.deallocate()
+        unsafe lock.deallocate()
     }
+}
 
-    internal func receive(subscription: Subscription) {
-        lock.lock()
+extension SubjectSubscriber {
+
+    private var isCancelled: Bool { return downstreamSubject == nil }
+
+    internal func receive(subscription: any Subscription) {
+        unsafe lock.lock()
         guard upstreamSubscription == nil, let subject = downstreamSubject else {
-            lock.unlock()
+            unsafe lock.unlock()
             return
         }
         upstreamSubscription = subscription
-        lock.unlock()
+        unsafe lock.unlock()
         subject.send(subscription: self)
     }
 
     internal func receive(_ input: Downstream.Output) -> Subscribers.Demand {
-        lock.lock()
+        unsafe lock.lock()
         guard let subject = downstreamSubject, upstreamSubscription != nil else {
-            lock.unlock()
+            unsafe lock.unlock()
             return .none
         }
-        lock.unlock()
+        unsafe lock.unlock()
         subject.send(input)
         return .none
     }
 
     internal func receive(completion: Subscribers.Completion<Downstream.Failure>) {
-        lock.lock()
+        unsafe lock.lock()
         guard let subject = downstreamSubject, upstreamSubscription != nil else {
-            lock.unlock()
+            unsafe lock.unlock()
             return
         }
-        lock.unlock()
+        unsafe lock.unlock()
         subject.send(completion: completion)
         downstreamSubject = nil
     }
@@ -67,30 +67,30 @@ internal final class SubjectSubscriber<Downstream: Subject>
         let children: [Mirror.Child] = [
             ("downstreamSubject", downstreamSubject as Any),
             ("upstreamSubscription", upstreamSubscription as Any),
-            ("subject", downstreamSubject as Any)
+            ("subject", downstreamSubject as Any),
         ]
         return Mirror(self, children: children)
     }
 
     internal func request(_ demand: Subscribers.Demand) {
-        lock.lock()
+        unsafe lock.lock()
         guard let subscription = upstreamSubscription else {
-            lock.unlock()
+            unsafe lock.unlock()
             return
         }
-        lock.unlock()
+        unsafe lock.unlock()
         subscription.request(demand)
     }
 
     internal func cancel() {
-        lock.lock()
+        unsafe lock.lock()
         guard !isCancelled, let subscription = upstreamSubscription else {
-            lock.unlock()
+            unsafe lock.unlock()
             return
         }
         upstreamSubscription = nil
         downstreamSubject = nil
-        lock.unlock()
+        unsafe lock.unlock()
         subscription.cancel()
     }
 }

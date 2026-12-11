@@ -1,22 +1,11 @@
-//
-//  PassthroughSubject.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 11.06.2019.
-//
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
+#endif
 
-/// A subject that broadcasts elements to downstream subscribers.
-///
-/// As a concrete implementation of `Subject`, the `PassthroughSubject` provides
-/// a convenient way to adapt existing imperative code to the Combine model.
-///
-/// Unlike `CurrentValueSubject`, a `PassthroughSubject` doesn’t have an initial value or
-/// a buffer of the most recently-published element.
-/// A `PassthroughSubject` drops values if there are no subscribers, or its current demand
-/// is zero.
-public final class PassthroughSubject<Output, Failure: Error>: Subject {
+@safe
+public final class PassthroughSubject<Output, Failure: Swift.Error>: Subject {
 
-    private let lock = UnfairLock.allocate()
+    private let lock = unsafe UnfairLock.allocate()
 
     private var active = true
 
@@ -24,7 +13,7 @@ public final class PassthroughSubject<Output, Failure: Error>: Subject {
 
     private var downstreams = ConduitList<Output, Failure>.empty
 
-    internal var upstreamSubscriptions: [Subscription] = []
+    internal var upstreamSubscriptions: [any Subscription] = []
 
     internal var hasAnyDownstreamDemand = false
 
@@ -34,98 +23,18 @@ public final class PassthroughSubject<Output, Failure: Error>: Subject {
         for subscription in upstreamSubscriptions {
             subscription.cancel()
         }
-        lock.deallocate()
-    }
-
-    public func send(subscription: Subscription) {
-        lock.lock()
-        upstreamSubscriptions.append(subscription)
-        let hasAnyDownstreamDemand = self.hasAnyDownstreamDemand
-        lock.unlock()
-        if hasAnyDownstreamDemand {
-            subscription.request(.unlimited)
-        }
-    }
-
-    public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Output == Downstream.Input, Failure == Downstream.Failure
-    {
-        lock.lock()
-        if active {
-            let conduit = Conduit(parent: self, downstream: subscriber)
-            downstreams.insert(conduit)
-            lock.unlock()
-            subscriber.receive(subscription: conduit)
-        } else {
-            let completion = self.completion!
-            lock.unlock()
-            subscriber.receive(subscription: Subscriptions.empty)
-            subscriber.receive(completion: completion)
-        }
-    }
-
-    public func send(_ input: Output) {
-        lock.lock()
-        guard active else {
-            lock.unlock()
-            return
-        }
-        let downstreams = self.downstreams
-        lock.unlock()
-        downstreams.forEach { conduit in
-            conduit.offer(input)
-        }
-    }
-
-    public func send(completion: Subscribers.Completion<Failure>) {
-        lock.lock()
-        guard active else {
-            lock.unlock()
-            return
-        }
-        active = false
-        self.completion = completion
-        let downstreams = self.downstreams.take()
-        lock.unlock()
-        downstreams.forEach { conduit in
-            conduit.finish(completion: completion)
-        }
-    }
-
-    private func acknowledgeDownstreamDemand() {
-        lock.lock()
-        if hasAnyDownstreamDemand {
-            lock.unlock()
-            return
-        }
-        hasAnyDownstreamDemand = true
-        let upstreamSubscriptions = self.upstreamSubscriptions
-        lock.unlock()
-        for subscription in upstreamSubscriptions {
-            subscription.request(.unlimited)
-        }
-    }
-
-    private func disassociate(_ conduit: ConduitBase<Output, Failure>) {
-        lock.lock()
-        guard active else {
-            lock.unlock()
-            return
-        }
-        downstreams.remove(conduit)
-        lock.unlock()
+        unsafe lock.deallocate()
     }
 }
 
 extension PassthroughSubject {
 
-    private final class Conduit<Downstream: Subscriber>
-        : ConduitBase<Output, Failure>,
-          CustomStringConvertible,
-          CustomReflectable,
-          CustomPlaygroundDisplayConvertible
-        where Downstream.Input == Output, Downstream.Failure == Failure
-    {
+    @safe
+    private final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
+        CustomStringConvertible,
+        CustomReflectable,
+        CustomPlaygroundDisplayConvertible
+    where Downstream.Input == Output, Downstream.Failure == Failure {
 
         fileprivate var parent: PassthroughSubject?
 
@@ -133,90 +42,175 @@ extension PassthroughSubject {
 
         fileprivate var demand = Subscribers.Demand.none
 
-        private var lock = UnfairLock.allocate()
+        private var lock = unsafe UnfairLock.allocate()
 
-        private var downstreamLock = UnfairRecursiveLock.allocate()
+        private var downstreamLock = unsafe UnfairRecursiveLock.allocate()
 
-        fileprivate init(parent: PassthroughSubject,
-                         downstream: Downstream) {
+        fileprivate init(
+            parent: PassthroughSubject,
+            downstream: Downstream
+        ) {
             self.parent = parent
             self.downstream = downstream
         }
 
         deinit {
-            lock.deallocate()
-            downstreamLock.deallocate()
+            unsafe lock.deallocate()
+            unsafe downstreamLock.deallocate()
         }
 
         override func offer(_ output: Output) {
-            lock.lock()
+            unsafe lock.lock()
             guard demand > 0, let downstream = self.downstream else {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             demand -= 1
-            lock.unlock()
-            downstreamLock.lock()
+            unsafe lock.unlock()
+            unsafe downstreamLock.lock()
             let newDemand = downstream.receive(output)
-            downstreamLock.unlock()
+            unsafe downstreamLock.unlock()
             guard newDemand > 0 else { return }
-            lock.lock()
+            unsafe lock.lock()
             demand += newDemand
-            lock.unlock()
+            unsafe lock.unlock()
         }
 
         override func finish(completion: Subscribers.Completion<Failure>) {
-            lock.lock()
+            unsafe lock.lock()
             guard let downstream = self.downstream.take() else {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             let parent = self.parent.take()
-            lock.unlock()
+            unsafe lock.unlock()
             parent?.disassociate(self)
-            downstreamLock.lock()
+            unsafe downstreamLock.lock()
             downstream.receive(completion: completion)
-            downstreamLock.unlock()
+            unsafe downstreamLock.unlock()
         }
 
         override func request(_ demand: Subscribers.Demand) {
             demand.assertNonZero()
-            lock.lock()
+            unsafe lock.lock()
             if self.downstream == nil {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             self.demand += demand
             let parent = self.parent
-            lock.unlock()
+            unsafe lock.unlock()
             parent?.acknowledgeDownstreamDemand()
         }
 
         override func cancel() {
-            lock.lock()
+            unsafe lock.lock()
             if downstream.take() == nil {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             let parent = self.parent.take()
-            lock.unlock()
+            unsafe lock.unlock()
             parent?.disassociate(self)
         }
 
         var description: String { return "PassthroughSubject" }
 
         var customMirror: Mirror {
-            lock.lock()
-            defer { lock.unlock() }
+            unsafe lock.lock()
+            defer { unsafe lock.unlock() }
             let children: [Mirror.Child] = [
                 ("parent", parent as Any),
                 ("downstream", downstream as Any),
                 ("demand", demand),
-                ("subject", parent as Any)
+                ("subject", parent as Any),
             ]
             return Mirror(self, children: children)
         }
 
         var playgroundDescription: Any { return description }
+    }
+}
+
+extension PassthroughSubject {
+
+    public func send(subscription: any Subscription) {
+        unsafe lock.lock()
+        upstreamSubscriptions.append(subscription)
+        let hasAnyDownstreamDemand = self.hasAnyDownstreamDemand
+        unsafe lock.unlock()
+        if hasAnyDownstreamDemand {
+            subscription.request(.unlimited)
+        }
+    }
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Output == Downstream.Input, Failure == Downstream.Failure {
+        unsafe lock.lock()
+        if active {
+            let conduit = Conduit(parent: self, downstream: subscriber)
+            downstreams.insert(conduit)
+            unsafe lock.unlock()
+            subscriber.receive(subscription: conduit)
+        } else {
+            guard let completion = self.completion else {
+                preconditionFailure("A subject without downstreams has completed")
+            }
+            unsafe lock.unlock()
+            subscriber.receive(subscription: Subscriptions.empty)
+            subscriber.receive(completion: completion)
+        }
+    }
+
+    public func send(_ input: Output) {
+        unsafe lock.lock()
+        guard active else {
+            unsafe lock.unlock()
+            return
+        }
+        let downstreams = self.downstreams
+        unsafe lock.unlock()
+        downstreams.forEach { conduit in
+            conduit.offer(input)
+        }
+    }
+
+    public func send(completion: Subscribers.Completion<Failure>) {
+        unsafe lock.lock()
+        guard active else {
+            unsafe lock.unlock()
+            return
+        }
+        active = false
+        self.completion = completion
+        let downstreams = self.downstreams.take()
+        unsafe lock.unlock()
+        downstreams.forEach { conduit in
+            conduit.finish(completion: completion)
+        }
+    }
+
+    private func acknowledgeDownstreamDemand() {
+        unsafe lock.lock()
+        if hasAnyDownstreamDemand {
+            unsafe lock.unlock()
+            return
+        }
+        hasAnyDownstreamDemand = true
+        let upstreamSubscriptions = self.upstreamSubscriptions
+        unsafe lock.unlock()
+        for subscription in upstreamSubscriptions {
+            subscription.request(.unlimited)
+        }
+    }
+
+    private func disassociate(_ conduit: ConduitBase<Output, Failure>) {
+        unsafe lock.lock()
+        guard active else {
+            unsafe lock.unlock()
+            return
+        }
+        downstreams.remove(conduit)
+        unsafe lock.unlock()
     }
 }

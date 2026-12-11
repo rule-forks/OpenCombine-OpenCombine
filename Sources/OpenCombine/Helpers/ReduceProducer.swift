@@ -1,32 +1,17 @@
-//
-//  ReduceProducer.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 22.09.2019.
-//
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
+#endif
 
-/// A helper class that acts like both subscriber and subscription.
-///
-/// Reduce-like operators send an instance of their `Inner` class that is subclass
-/// of this class to the upstream publisher (as subscriber) and
-/// to the downstream subscriber (as subscription).
-///
-/// Reduce-like operators include `Publishers.Reduce`, `Publishers.TryReduce`,
-/// `Publishers.Count`, `Publishers.FirstWhere`, `Publishers.AllSatisfy` and more.
-///
-/// Subclasses must override the `receive(newValue:)` and `description`.
-internal class ReduceProducer<Downstream: Subscriber,
-                              Input,
-                              Output,
-                              UpstreamFailure: Error,
-                              Reducer>
-    : CustomStringConvertible,
-      CustomReflectable
-    where Downstream.Input == Output
-{
-    // NOTE: This class has been audited for thread safety
-
-    // MARK: - State
+@safe
+internal class ReduceProducer<
+    Downstream: Subscriber,
+    Input,
+    Output,
+    UpstreamFailure: Swift.Error,
+    Reducer
+>: CustomStringConvertible,
+    CustomReflectable
+where Downstream.Input == Output {
 
     internal final var result: Output?
 
@@ -38,7 +23,7 @@ internal class ReduceProducer<Downstream: Subscriber,
 
     private let downstream: Downstream
 
-    private let lock = UnfairLock.allocate()
+    private let lock = unsafe UnfairLock.allocate()
 
     private var downstreamRequested = false
 
@@ -56,10 +41,8 @@ internal class ReduceProducer<Downstream: Subscriber,
     }
 
     deinit {
-        lock.deallocate()
+        unsafe lock.deallocate()
     }
-
-    // MARK: - Abstract methods
 
     internal func receive(
         newValue: Input
@@ -71,29 +54,21 @@ internal class ReduceProducer<Downstream: Subscriber,
         abstractMethod()
     }
 
-    // MARK: - CustomReflectable
-
     internal var customMirror: Mirror {
-        lock.lock()
-        defer { lock.unlock() }
+        unsafe lock.lock()
+        defer { unsafe lock.unlock() }
         let children: [Mirror.Child] = [
             ("downstream", downstream),
             ("result", result as Any),
             ("initial", initial as Any),
-            ("status", status)
+            ("status", status),
         ]
         return Mirror(self, children: children)
     }
 
-    // MARK: - Private
-
-    /// - Precondition: `lock` is held.
     private func receiveFinished() {
         guard !cancelled, !completed, !upstreamCompleted else {
-            lock.unlock()
-            // This should never happen, because `receive(completion:)`
-            // (from which this function is called) early exists if
-            // `status` is `.terminal`.
+            unsafe lock.unlock()
             assertionFailure("The subscription should have been terminated by now")
             return
         }
@@ -103,71 +78,66 @@ internal class ReduceProducer<Downstream: Subscriber,
         }
         let completed = self.completed
         let result = self.result
-        lock.unlock()
+        unsafe lock.unlock()
 
         if completed {
             sendResultAndFinish(result)
         }
     }
 
-    /// - Precondition: `lock` is held.
     private func receiveFailure(_ failure: UpstreamFailure) {
         guard !cancelled, !completed, !upstreamCompleted else {
-            lock.unlock()
-            // This should never happen, because `receive(completion:)`
-            // (from which this function is called) early exists if
-            // `status` is `.terminal`.
+            unsafe lock.unlock()
             assertionFailure("The subscription should have been terminated by now")
             return
         }
         upstreamCompleted = true
         completed = true
-        lock.unlock()
-        downstream.receive(completion: .failure(failure as! Downstream.Failure))
+        unsafe lock.unlock()
+        guard let failure = failure as? Downstream.Failure else {
+            preconditionFailure("Failure is not Downstream.Failure")
+        }
+        downstream.receive(completion: .failure(failure))
     }
 
     private func sendResultAndFinish(_ result: Output?) {
         assert(completed && upstreamCompleted)
-        if let result = result {
+        if let result {
             _ = downstream.receive(result)
         }
         downstream.receive(completion: .finished)
     }
 
-    // MARK: -
 }
 
 extension ReduceProducer: Subscriber {
-    internal func receive(subscription: Subscription) {
-        lock.lock()
+    internal func receive(subscription: any Subscription) {
+        unsafe lock.lock()
         guard case .awaitingSubscription = status else {
-            lock.unlock()
+            unsafe lock.unlock()
             subscription.cancel()
             return
         }
         status = .subscribed(subscription)
-        lock.unlock()
+        unsafe lock.unlock()
         downstream.receive(subscription: self)
         subscription.request(.unlimited)
     }
 
     internal func receive(_ input: Input) -> Subscribers.Demand {
-        lock.lock()
-        guard case let .subscribed(subscription) = status else {
-            lock.unlock()
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = status else {
+            unsafe lock.unlock()
             return .none
         }
-        lock.unlock()
+        unsafe lock.unlock()
 
-        // Combine doesn't hold the lock when calling `receive(newValue:)`.
-        //
-        // This can lead to data races if the contract is violated
-        // (like when we receive input from multiple threads simultaneously).
         switch self.receive(newValue: input) {
         case .continue:
             break
+
         case .finished:
-            lock.lock()
+            unsafe lock.lock()
             upstreamCompleted = true
             let downstreamRequested = self.downstreamRequested
             if downstreamRequested {
@@ -175,19 +145,20 @@ extension ReduceProducer: Subscriber {
             }
             status = .terminal
             let result = self.result
-            lock.unlock()
+            unsafe lock.unlock()
 
             subscription.cancel()
 
             guard downstreamRequested else { break }
 
             sendResultAndFinish(result)
-        case let .failure(error):
-            lock.lock()
+
+        case .failure(let error):
+            unsafe lock.lock()
             upstreamCompleted = true
             completed = true
             status = .terminal
-            lock.unlock()
+            unsafe lock.unlock()
 
             subscription.cancel()
             downstream.receive(completion: .failure(error))
@@ -197,16 +168,17 @@ extension ReduceProducer: Subscriber {
     }
 
     internal func receive(completion: Subscribers.Completion<UpstreamFailure>) {
-        lock.lock()
+        unsafe lock.lock()
         guard case .subscribed = status else {
-            lock.unlock()
+            unsafe lock.unlock()
             return
         }
         status = .terminal
         switch completion {
         case .finished:
             receiveFinished()
-        case let .failure(error):
+
+        case .failure(let error):
             receiveFailure(error)
         }
     }
@@ -215,31 +187,31 @@ extension ReduceProducer: Subscriber {
 extension ReduceProducer: Subscription {
     internal func request(_ demand: Subscribers.Demand) {
         demand.assertNonZero()
-        lock.lock()
+        unsafe lock.lock()
         guard !downstreamRequested, !cancelled, !completed else {
-            lock.unlock()
+            unsafe lock.unlock()
             return
         }
         downstreamRequested = true
-        guard upstreamCompleted else  {
-            lock.unlock()
+        guard upstreamCompleted else {
+            unsafe lock.unlock()
             return
         }
         completed = true
         let result = self.result
-        lock.unlock()
+        unsafe lock.unlock()
         sendResultAndFinish(result)
     }
 
     internal func cancel() {
-        lock.lock()
-        guard case let .subscribed(subscription) = status else {
-            lock.unlock()
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = status else {
+            unsafe lock.unlock()
             return
         }
         cancelled = true
         status = .terminal
-        lock.unlock()
+        unsafe lock.unlock()
         subscription.cancel()
     }
 }

@@ -1,15 +1,4 @@
-//
-//  PublishedSubscriber.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 29.10.2020.
-//
-
 internal struct PublishedSubscriber<Value>: Subscriber {
-
-    internal typealias Input = Value
-
-    internal typealias Failure = Never
 
     internal let combineIdentifier = CombineIdentifier()
 
@@ -18,8 +7,15 @@ internal struct PublishedSubscriber<Value>: Subscriber {
     internal init(_ subject: PublishedSubject<Value>) {
         self.subject = subject
     }
+}
 
-    internal func receive(subscription: Subscription) {
+extension PublishedSubscriber {
+
+    internal typealias Input = Value
+
+    internal typealias Failure = Never
+
+    internal func receive(subscription: any Subscription) {
         subject?.send(subscription: subscription)
     }
 

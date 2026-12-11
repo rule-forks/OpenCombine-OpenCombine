@@ -1,49 +1,21 @@
-//
-//  PublishedSubject.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 29.10.2020.
-//
+#if canImport(COpenCombineHelpers)
+    import COpenCombineHelpers
+#endif
+@safe
 
 internal final class PublishedSubject<Output>: Subject {
 
-    internal typealias Failure = Never
-
-    private let lock = UnfairLock.allocate()
+    private let lock = unsafe UnfairLock.allocate()
 
     private var downstreams = ConduitList<Output, Failure>.empty
 
     private var currentValue: Output
 
-    private var upstreamSubscriptions: [Subscription] = []
+    private var upstreamSubscriptions: [any Subscription] = []
 
     private var hasAnyDownstreamDemand = false
 
     private var changePublisher: ObservableObjectPublisher?
-
-    internal var value: Output {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return currentValue
-        }
-        set {
-            send(newValue)
-        }
-    }
-
-    internal var objectWillChange: ObservableObjectPublisher? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return changePublisher
-        }
-        set {
-            lock.lock()
-            defer { lock.unlock() }
-            changePublisher = newValue
-        }
-    }
 
     internal init(_ value: Output) {
         self.currentValue = value
@@ -53,60 +25,19 @@ internal final class PublishedSubject<Output>: Subject {
         for subscription in upstreamSubscriptions {
             subscription.cancel()
         }
-        lock.deallocate()
-    }
-
-    internal func send(subscription: Subscription) {
-        lock.lock()
-        upstreamSubscriptions.append(subscription)
-        lock.unlock()
-        subscription.request(.unlimited)
-    }
-
-    internal func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Input == Output, Downstream.Failure == Never
-    {
-        lock.lock()
-        let conduit = Conduit(parent: self, downstream: subscriber)
-        downstreams.insert(conduit)
-        lock.unlock()
-        subscriber.receive(subscription: conduit)
-    }
-
-    internal func send(_ input: Output) {
-        lock.lock()
-        let downstreams = self.downstreams
-        let changePublisher = self.changePublisher
-        lock.unlock()
-        changePublisher?.send()
-        downstreams.forEach { conduit in
-            conduit.offer(input)
-        }
-        lock.lock()
-        currentValue = input
-        lock.unlock()
-    }
-
-    internal func send(completion: Subscribers.Completion<Never>) {
-        fatalError("unreachable")
-    }
-
-    private func disassociate(_ conduit: ConduitBase<Output, Failure>) {
-        lock.lock()
-        downstreams.remove(conduit)
-        lock.unlock()
+        unsafe lock.deallocate()
     }
 }
+@safe
 
 extension PublishedSubject {
 
-    private final class Conduit<Downstream: Subscriber>
-        : ConduitBase<Output, Failure>,
-          CustomStringConvertible,
-          CustomReflectable,
-          CustomPlaygroundDisplayConvertible
-        where Downstream.Input == Output, Downstream.Failure == Never
-    {
+    @safe
+    private final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
+        CustomStringConvertible,
+        CustomReflectable,
+        CustomPlaygroundDisplayConvertible
+    where Downstream.Input == Output, Downstream.Failure == Never {
 
         fileprivate var parent: PublishedSubject?
 
@@ -114,98 +45,167 @@ extension PublishedSubject {
 
         fileprivate var demand = Subscribers.Demand.none
 
-        private var lock = UnfairLock.allocate()
+        private var lock = unsafe UnfairLock.allocate()
 
-        private var downstreamLock = UnfairRecursiveLock.allocate()
+        private var downstreamLock = unsafe UnfairRecursiveLock.allocate()
 
         private var deliveredCurrentValue = false
 
-        fileprivate init(parent: PublishedSubject,
-                         downstream: Downstream) {
+        fileprivate init(
+            parent: PublishedSubject,
+            downstream: Downstream
+        ) {
             self.parent = parent
             self.downstream = downstream
         }
 
         deinit {
-            lock.deallocate()
-            downstreamLock.deallocate()
+            unsafe lock.deallocate()
+            unsafe downstreamLock.deallocate()
         }
 
         override func offer(_ output: Output) {
-            lock.lock()
+            unsafe lock.lock()
             guard demand > 0, let downstream = self.downstream else {
                 deliveredCurrentValue = false
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             demand -= 1
             deliveredCurrentValue = true
-            lock.unlock()
-            downstreamLock.lock()
+            unsafe lock.unlock()
+            unsafe downstreamLock.lock()
             let newDemand = downstream.receive(output)
-            downstreamLock.unlock()
+            unsafe downstreamLock.unlock()
             guard newDemand > 0 else { return }
-            lock.lock()
+            unsafe lock.lock()
             demand += newDemand
-            lock.unlock()
+            unsafe lock.unlock()
         }
 
         override func request(_ demand: Subscribers.Demand) {
             demand.assertNonZero()
-            lock.lock()
+            unsafe lock.lock()
             guard let downstream = self.downstream else {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             if deliveredCurrentValue {
                 self.demand += demand
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
-
-            // Hasn't yet delivered the current value
 
             self.demand += demand
             deliveredCurrentValue = true
             if let currentValue = self.parent?.value {
                 self.demand -= 1
-                lock.unlock()
-                downstreamLock.lock()
+                unsafe lock.unlock()
+                unsafe downstreamLock.lock()
                 let newDemand = downstream.receive(currentValue)
-                downstreamLock.unlock()
+                unsafe downstreamLock.unlock()
                 guard newDemand > 0 else { return }
-                lock.lock()
+                unsafe lock.lock()
                 self.demand += newDemand
             }
-            lock.unlock()
+            unsafe lock.unlock()
         }
 
         override func cancel() {
-            lock.lock()
+            unsafe lock.lock()
             if self.downstream == nil {
-                lock.unlock()
+                unsafe lock.unlock()
                 return
             }
             self.downstream = nil
             let parent = self.parent.take()
-            lock.unlock()
+            unsafe lock.unlock()
             parent?.disassociate(self)
         }
 
         var description: String { return "PublishedSubject" }
 
         var customMirror: Mirror {
-            lock.lock()
-            defer { lock.unlock() }
+            unsafe lock.lock()
+            defer { unsafe lock.unlock() }
             let children: [Mirror.Child] = [
                 ("parent", parent as Any),
                 ("downstream", downstream as Any),
                 ("demand", demand),
-                ("subject", parent as Any)
+                ("subject", parent as Any),
             ]
             return Mirror(self, children: children)
         }
 
         var playgroundDescription: Any { return description }
+    }
+}
+
+extension PublishedSubject {
+
+    internal typealias Failure = Never
+
+    internal var value: Output {
+        get {
+            unsafe lock.lock()
+            defer { unsafe lock.unlock() }
+            return currentValue
+        }
+        set {
+            send(newValue)
+        }
+    }
+
+    internal var objectWillChange: ObservableObjectPublisher? {
+        get {
+            unsafe lock.lock()
+            defer { unsafe lock.unlock() }
+            return changePublisher
+        }
+        set {
+            unsafe lock.lock()
+            defer { unsafe lock.unlock() }
+            changePublisher = newValue
+        }
+    }
+
+    internal func send(subscription: any Subscription) {
+        unsafe lock.lock()
+        upstreamSubscriptions.append(subscription)
+        unsafe lock.unlock()
+        subscription.request(.unlimited)
+    }
+
+    internal func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Input == Output, Downstream.Failure == Never {
+        unsafe lock.lock()
+        let conduit = Conduit(parent: self, downstream: subscriber)
+        downstreams.insert(conduit)
+        unsafe lock.unlock()
+        subscriber.receive(subscription: conduit)
+    }
+
+    internal func send(_ input: Output) {
+        unsafe lock.lock()
+        let downstreams = self.downstreams
+        let changePublisher = self.changePublisher
+        unsafe lock.unlock()
+        changePublisher?.send()
+        downstreams.forEach { conduit in
+            conduit.offer(input)
+        }
+        unsafe lock.lock()
+        currentValue = input
+        unsafe lock.unlock()
+    }
+
+    internal func send(completion: Subscribers.Completion<Never>) {
+        fatalError("unreachable")
+    }
+
+    private func disassociate(_ conduit: ConduitBase<Output, Failure>) {
+        unsafe lock.lock()
+        downstreams.remove(conduit)
+        unsafe lock.unlock()
     }
 }

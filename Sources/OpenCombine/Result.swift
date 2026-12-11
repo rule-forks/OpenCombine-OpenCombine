@@ -1,15 +1,8 @@
-//
-//  Result.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 17.06.2019.
-//
-
 extension Result {
 
     internal func tryMap<NewSuccess>(
         _ transform: (Success) throws -> NewSuccess
-    ) -> Result<NewSuccess, Error> {
+    ) -> Result<NewSuccess, any Error> {
         switch self {
         case .success(let success):
             do {
@@ -17,6 +10,7 @@ extension Result {
             } catch {
                 return .failure(error)
             }
+
         case .failure(let error):
             return .failure(error)
         }
@@ -26,6 +20,7 @@ extension Result {
         switch self {
         case .success(let success):
             return success
+
         case .failure(let error):
             return handleError(error)
         }

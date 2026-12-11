@@ -1,15 +1,14 @@
-// swift-tools-version:5.5
+// swift-tools-version: 6.4
 
 import PackageDescription
 
-// This list should be updated whenever SwiftPM adds support for a new platform.
-// See: https://bugs.swift.org/browse/SR-13814
 let supportedPlatforms: [Platform] = [
     .macOS,
     .macCatalyst,
     .iOS,
     .watchOS,
     .tvOS,
+    .visionOS,
     .driverKit,
     .linux,
     .android,
@@ -18,7 +17,14 @@ let supportedPlatforms: [Platform] = [
 ]
 
 let package = Package(
-    name: "OpenCombine",
+    name: "OpenCombine-OpenCombine",
+    platforms: [
+        .macOS(.v27),
+        .iOS(.v27),
+        .tvOS(.v27),
+        .watchOS(.v27),
+        .visionOS(.v27),
+    ],
     products: [
         .library(name: "OpenCombine", targets: ["OpenCombine"]),
         .library(name: "OpenCombineDispatch", targets: ["OpenCombineDispatch"]),
@@ -30,59 +36,82 @@ let package = Package(
         .target(
             name: "OpenCombine",
             dependencies: [
-                .target(name: "COpenCombineHelpers",
-                        condition: .when(platforms: supportedPlatforms.except([.wasi])))
+                .target(
+                    name: "COpenCombineHelpers",
+                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                )
             ],
             exclude: [
                 "RootProtocols.swift.gyb",
                 "Concurrency/Publisher+Concurrency.swift.gyb",
                 "Publishers/Publishers.Encode.swift.gyb",
                 "Publishers/Publishers.MapKeyPath.swift.gyb",
-                "Publishers/Publishers.Catch.swift.gyb"
+                "Publishers/Publishers.Catch.swift.gyb",
             ],
             swiftSettings: [.define("WASI", .when(platforms: [.wasi]))]
         ),
-        .target(name: "OpenCombineDispatch", dependencies: ["OpenCombine"]),
+        .target(
+            name: "OpenCombineDispatch",
+            dependencies: [.target(name: "OpenCombine")]
+        ),
         .target(
             name: "OpenCombineFoundation",
             dependencies: [
-                "OpenCombine",
-                .target(name: "COpenCombineHelpers",
-                        condition: .when(platforms: supportedPlatforms.except([.wasi])))
+                .target(name: "OpenCombine"),
+                .target(
+                    name: "COpenCombineHelpers",
+                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                ),
             ]
         ),
         .target(
             name: "OpenCombineShim",
             dependencies: [
-                "OpenCombine",
-                .target(name: "OpenCombineDispatch",
-                        condition: .when(platforms: supportedPlatforms.except([.wasi]))),
-                .target(name: "OpenCombineFoundation",
-                        condition: .when(platforms: supportedPlatforms.except([.wasi])))
+                .target(name: "OpenCombine"),
+                .target(
+                    name: "OpenCombineDispatch",
+                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                ),
+                .target(
+                    name: "OpenCombineFoundation",
+                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                ),
             ]
         ),
         .testTarget(
             name: "OpenCombineTests",
             dependencies: [
-                "OpenCombine",
-                .target(name: "OpenCombineDispatch",
-                        condition: .when(platforms: supportedPlatforms.except([.wasi]))),
-                .target(name: "OpenCombineFoundation",
-                        condition: .when(platforms: supportedPlatforms.except([.wasi]))),
+                .target(name: "OpenCombine"),
+                .target(
+                    name: "OpenCombineDispatch",
+                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                ),
+                .target(
+                    name: "OpenCombineFoundation",
+                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                ),
             ],
             swiftSettings: [
                 .unsafeFlags(["-enable-testing"]),
-                .define("WASI", .when(platforms: [.wasi]))
+                .define("WASI", .when(platforms: [.wasi])),
             ]
-        )
+        ),
     ],
+    swiftLanguageModes: [.v5],
     cxxLanguageStandard: .cxx17
 )
 
-// MARK: Helpers
-
-extension Array where Element == Platform {
-    func except(_ exceptions: [Platform]) -> [Platform] {
-        return filter { !exceptions.contains($0) }
-    }
+for target in package.targets where ![.system, .binary, .plugin, .macro, .test].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+            .treatWarning("DeprecatedDeclaration", as: .warning),
+        ]
 }

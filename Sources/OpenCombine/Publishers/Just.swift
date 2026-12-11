@@ -1,35 +1,9 @@
-//
-//  Just.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 16.06.2019.
-//
-
-/// A publisher that emits an output to each subscriber just once, and then finishes.
-///
-/// You can use a `Just` publisher to start a chain of publishers. A `Just` publisher is
-/// also useful when replacing a value with `Publishers.Catch`.
-///
-/// In contrast with `Result.Publisher`, a `Just` publisher can’t fail with an error.
-/// And unlike `Optional.Publisher`, a `Just` publisher always produces a value.
 public struct Just<Output>: Publisher {
 
-    public typealias Failure = Never
-
-    /// The one element that the publisher emits.
     public let output: Output
 
-    /// Initializes a publisher that emits the specified output just once.
-    ///
-    /// - Parameter output: The one element that the publisher emits.
     public init(_ output: Output) {
         self.output = output
-    }
-
-    public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Input == Output, Downstream.Failure == Never
-    {
-        subscriber.receive(subscription: Inner(value: output, downstream: subscriber))
     }
 }
 
@@ -65,7 +39,7 @@ extension Just {
 
     public func tryAllSatisfy(
         _ predicate: (Output) throws -> Bool
-    ) -> Result<Bool, Error>.OCombine.Publisher {
+    ) -> Result<Bool, any Swift.Error>.OCombine.Publisher {
         return .init(Result { try predicate(output) })
     }
 
@@ -75,7 +49,7 @@ extension Just {
 
     public func tryContains(
         where predicate: (Output) throws -> Bool
-    ) -> Result<Bool, Error>.OCombine.Publisher {
+    ) -> Result<Bool, any Swift.Error>.OCombine.Publisher {
         return .init(Result { try predicate(output) })
     }
 
@@ -142,7 +116,7 @@ extension Just {
 
     public func tryMap<ElementOfResult>(
         _ transform: (Output) throws -> ElementOfResult
-    ) -> Result<ElementOfResult, Error>.OCombine.Publisher {
+    ) -> Result<ElementOfResult, any Swift.Error>.OCombine.Publisher {
         return .init(Result { try transform(output) })
     }
 
@@ -166,14 +140,8 @@ extension Just {
     public func output<RangeExpression: Swift.RangeExpression>(
         in range: RangeExpression
     ) -> Optional<Output>.OCombine.Publisher where RangeExpression.Bound == Int {
-        // TODO: Broken in Apple's Combine? (FB6169621)
-        // Empty range should result in a nil
         let range = range.relative(to: 0..<Int.max)
         return .init(range.lowerBound == 0 ? output : nil)
-        // The above implementation is used for compatibility.
-        //
-        // It actually probably should be just this:
-        // return .init(range.contains(0) ? output : nil)
     }
 
     public func prefix(_ maxLength: Int) -> Optional<Output>.OCombine.Publisher {
@@ -187,13 +155,13 @@ extension Just {
         return .init(predicate(output) ? output : nil)
     }
 
-    public func setFailureType<Failure: Error>(
+    public func setFailureType<Failure: Swift.Error>(
         to failureType: Failure.Type
     ) -> Result<Output, Failure>.OCombine.Publisher {
         return .init(output)
     }
 
-    public func mapError<Failure: Error>(
+    public func mapError<Failure: Swift.Error>(
         _ transform: (Never) -> Failure
     ) -> Result<Output, Failure>.OCombine.Publisher {
         return .init(output)
@@ -207,8 +175,13 @@ extension Just {
 
     public func tryRemoveDuplicates(
         by predicate: (Output, Output) throws -> Bool
-    ) -> Result<Output, Error>.OCombine.Publisher {
-        return .init(Result { try _ = predicate(output, output); return output })
+    ) -> Result<Output, any Swift.Error>.OCombine.Publisher {
+        return .init(
+            Result {
+                try _ = predicate(output, output)
+                return output
+            }
+        )
     }
 
     public func replaceError(with output: Output) -> Just<Output> {
@@ -233,7 +206,7 @@ extension Just {
     public func tryReduce<Accumulator>(
         _ initialResult: Accumulator,
         _ nextPartialResult: (Accumulator, Output) throws -> Accumulator
-    ) -> Result<Accumulator, Error>.OCombine.Publisher {
+    ) -> Result<Accumulator, any Swift.Error>.OCombine.Publisher {
         return .init(Result { try nextPartialResult(initialResult, output) })
     }
 
@@ -247,7 +220,7 @@ extension Just {
     public func tryScan<ElementOfResult>(
         _ initialResult: ElementOfResult,
         _ nextPartialResult: (ElementOfResult, Output) throws -> ElementOfResult
-    ) -> Result<ElementOfResult, Error>.OCombine.Publisher {
+    ) -> Result<ElementOfResult, any Swift.Error>.OCombine.Publisher {
         return .init(Result { try nextPartialResult(initialResult, output) })
     }
 
@@ -255,7 +228,7 @@ extension Just {
         return prepend(elements)
     }
 
-    public func prepend<Elements: Sequence>(
+    public func prepend<Elements: Swift.Sequence>(
         _ elements: Elements
     ) -> Publishers.Sequence<[Output], Never> where Output == Elements.Element {
         return .init(sequence: elements + [output])
@@ -265,7 +238,7 @@ extension Just {
         return append(elements)
     }
 
-    public func append<Elements: Sequence>(
+    public func append<Elements: Swift.Sequence>(
         _ elements: Elements
     ) -> Publishers.Sequence<[Output], Never> where Output == Elements.Element {
         return .init(sequence: [output] + elements)
@@ -273,15 +246,11 @@ extension Just {
 }
 
 extension Just {
-    private final class Inner<Downstream: Subscriber>
-        : Subscription,
-          CustomStringConvertible,
-          CustomReflectable,
-          CustomPlaygroundDisplayConvertible
-    where Downstream.Input == Output
-    {
-        // NOTE: this class has been audited for thread safety.
-        // Combine doesn't use any locking here.
+    private final class Inner<Downstream: Subscriber>: Subscription,
+        CustomStringConvertible,
+        CustomReflectable,
+        CustomPlaygroundDisplayConvertible
+    where Downstream.Input == Output {
 
         private var downstream: Downstream?
         private let value: Output
@@ -309,5 +278,15 @@ extension Just {
         }
 
         var playgroundDescription: Any { return description }
+    }
+}
+
+extension Just {
+
+    public typealias Failure = Never
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Input == Output, Downstream.Failure == Never {
+        subscriber.receive(subscription: Inner(value: output, downstream: subscriber))
     }
 }

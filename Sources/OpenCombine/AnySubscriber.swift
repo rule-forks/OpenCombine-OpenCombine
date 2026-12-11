@@ -1,20 +1,7 @@
-//
-//  AnySubscriber.swift
-//  OpenCombine
-//
-//  Created by Sergej Jaskiewicz on 10.06.2019.
-//
-
-/// A type-erasing subscriber.
-///
-/// Use an `AnySubscriber` to wrap an existing subscriber whose details you don’t want to
-/// expose. You can also use `AnySubscriber` to create a custom subscriber by providing
-/// closures for the methods defined in `Subscriber`, rather than implementing
-/// `Subscriber` directly.
-public struct AnySubscriber<Input, Failure: Error>: Subscriber,
-                                                    CustomStringConvertible,
-                                                    CustomReflectable,
-                                                    CustomPlaygroundDisplayConvertible
+public struct AnySubscriber<Input, Failure: Swift.Error>: Subscriber,
+    CustomStringConvertible,
+    CustomReflectable,
+    CustomPlaygroundDisplayConvertible
 {
     @usableFromInline
     internal let box: AnySubscriberBase<Input, Failure>
@@ -30,21 +17,10 @@ public struct AnySubscriber<Input, Failure: Error>: Subscriber,
 
     public let combineIdentifier: CombineIdentifier
 
-    public var description: String { return descriptionThunk() }
-
-    public var customMirror: Mirror { return customMirrorThunk() }
-
-    /// A custom playground description for this instance.
-    public var playgroundDescription: Any { return playgroundDescriptionThunk() }
-
-    /// Creates a type-erasing subscriber to wrap an existing subscriber.
-    ///
-    /// - Parameter s: The subscriber to type-erase.
     @inline(__always)
     @inlinable
     public init<Subscriber: OpenCombine.Subscriber>(_ subscriber: Subscriber)
-        where Input == Subscriber.Input, Failure == Subscriber.Failure
-    {
+    where Input == Subscriber.Input, Failure == Subscriber.Failure {
         if let erased = subscriber as? AnySubscriber<Input, Failure> {
             self = erased
             return
@@ -54,7 +30,7 @@ public struct AnySubscriber<Input, Failure: Error>: Subscriber,
 
         box = AnySubscriberBox(subscriber)
 
-        if let description = subscriber as? CustomStringConvertible {
+        if let description = subscriber as? any CustomStringConvertible {
             descriptionThunk = { description.description }
         } else {
             let fixedDescription = String(describing: type(of: subscriber))
@@ -62,13 +38,13 @@ public struct AnySubscriber<Input, Failure: Error>: Subscriber,
         }
 
         customMirrorThunk = {
-            (subscriber as? CustomReflectable)?.customMirror
+            (subscriber as? any CustomReflectable)?.customMirror
                 ?? Mirror(subscriber, children: EmptyCollection())
         }
 
-        if let playgroundDescription = subscriber as? CustomPlaygroundDisplayConvertible {
+        if let playgroundDescription = subscriber as? any CustomPlaygroundDisplayConvertible {
             playgroundDescriptionThunk = { playgroundDescription.playgroundDescription }
-        } else if let description = subscriber as? CustomStringConvertible {
+        } else if let description = subscriber as? any CustomStringConvertible {
             playgroundDescriptionThunk = { description.description }
         } else {
             let fixedDescription = String(describing: type(of: subscriber))
@@ -77,25 +53,17 @@ public struct AnySubscriber<Input, Failure: Error>: Subscriber,
     }
 
     public init<Subject: OpenCombine.Subject>(_ subject: Subject)
-        where Input == Subject.Output, Failure == Subject.Failure
-    {
+    where Input == Subject.Output, Failure == Subject.Failure {
         self.init(SubjectSubscriber(subject))
     }
 
-    /// Creates a type-erasing subscriber that executes the provided closures.
-    ///
-    /// - Parameters:
-    ///   - receiveSubscription: A closure to execute when the subscriber receives
-    ///     the initial subscription from the publisher.
-    ///   - receiveValue: A closure to execute when the subscriber receives a value from
-    ///     the publisher.
-    ///   - receiveCompletion: A closure to execute when the subscriber receives
-    ///     a completion callback from the publisher.
     @inline(__always)
     @inlinable
-    public init(receiveSubscription: ((Subscription) -> Void)? = nil,
-                receiveValue: ((Input) -> Subscribers.Demand)? = nil,
-                receiveCompletion: ((Subscribers.Completion<Failure>) -> Void)? = nil) {
+    public init(
+        receiveSubscription: ((any Subscription) -> Void)? = nil,
+        receiveValue: ((Input) -> Subscribers.Demand)? = nil,
+        receiveCompletion: ((Subscribers.Completion<Failure>) -> Void)? = nil
+    ) {
 
         box = ClosureBasedAnySubscriber(
             receiveSubscription ?? { _ in },
@@ -108,30 +76,10 @@ public struct AnySubscriber<Input, Failure: Error>: Subscriber,
         customMirrorThunk = { Mirror(reflecting: "Anonymous AnySubscriber") }
         playgroundDescriptionThunk = { "Anonymous AnySubscriber" }
     }
-
-    @inline(__always)
-    @inlinable
-    public func receive(subscription: Subscription) {
-        box.receive(subscription: subscription)
-    }
-
-    @inline(__always)
-    @inlinable
-    public func receive(_ value: Input) -> Subscribers.Demand {
-        return box.receive(value)
-    }
-
-    @inline(__always)
-    @inlinable
-    public func receive(completion: Subscribers.Completion<Failure>) {
-        box.receive(completion: completion)
-    }
 }
 
-/// A type-erasing base class. Its concrete subclass is generic over the underlying
-/// subscriber.
 @usableFromInline
-internal class AnySubscriberBase<Input, Failure: Error>: Subscriber {
+internal class AnySubscriberBase<Input, Failure: Swift.Error>: Subscriber {
 
     @inline(__always)
     @inlinable
@@ -142,7 +90,7 @@ internal class AnySubscriberBase<Input, Failure: Error>: Subscriber {
     deinit {}
 
     @usableFromInline
-    internal func receive(subscription: Subscription) {
+    internal func receive(subscription: any Subscription) {
         abstractMethod()
     }
 
@@ -158,9 +106,7 @@ internal class AnySubscriberBase<Input, Failure: Error>: Subscriber {
 }
 
 @usableFromInline
-internal final class AnySubscriberBox<Base: Subscriber>
-    : AnySubscriberBase<Base.Input, Base.Failure>
-{
+internal final class AnySubscriberBox<Base: Subscriber>: AnySubscriberBase<Base.Input, Base.Failure> {
     @usableFromInline
     internal let base: Base
 
@@ -173,7 +119,7 @@ internal final class AnySubscriberBox<Base: Subscriber>
     deinit {}
 
     @inlinable
-    override internal func receive(subscription: Subscription) {
+    override internal func receive(subscription: any Subscription) {
         base.receive(subscription: subscription)
     }
 
@@ -189,11 +135,9 @@ internal final class AnySubscriberBox<Base: Subscriber>
 }
 
 @usableFromInline
-internal final class ClosureBasedAnySubscriber<Input, Failure: Error>
-    : AnySubscriberBase<Input, Failure>
-{
+internal final class ClosureBasedAnySubscriber<Input, Failure: Swift.Error>: AnySubscriberBase<Input, Failure> {
     @usableFromInline
-    internal let receiveSubscriptionThunk: (Subscription) -> Void
+    internal let receiveSubscriptionThunk: (any Subscription) -> Void
 
     @usableFromInline
     internal let receiveValueThunk: (Input) -> Subscribers.Demand
@@ -202,9 +146,11 @@ internal final class ClosureBasedAnySubscriber<Input, Failure: Error>
     internal let receiveCompletionThunk: (Subscribers.Completion<Failure>) -> Void
 
     @inlinable
-    internal init(_ rcvSubscription: @escaping (Subscription) -> Void,
-                  _ rcvValue: @escaping (Input) -> Subscribers.Demand,
-                  _ rcvCompletion: @escaping (Subscribers.Completion<Failure>) -> Void) {
+    internal init(
+        _ rcvSubscription: @escaping (any Subscription) -> Void,
+        _ rcvValue: @escaping (Input) -> Subscribers.Demand,
+        _ rcvCompletion: @escaping (Subscribers.Completion<Failure>) -> Void
+    ) {
         receiveSubscriptionThunk = rcvSubscription
         receiveValueThunk = rcvValue
         receiveCompletionThunk = rcvCompletion
@@ -214,7 +160,7 @@ internal final class ClosureBasedAnySubscriber<Input, Failure: Error>
     deinit {}
 
     @inlinable
-    override internal func receive(subscription: Subscription) {
+    override internal func receive(subscription: any Subscription) {
         receiveSubscriptionThunk(subscription)
     }
 
@@ -226,5 +172,32 @@ internal final class ClosureBasedAnySubscriber<Input, Failure: Error>
     @inlinable
     override internal func receive(completion: Subscribers.Completion<Failure>) {
         receiveCompletionThunk(completion)
+    }
+}
+
+extension AnySubscriber {
+
+    public var description: String { return descriptionThunk() }
+
+    public var customMirror: Mirror { return customMirrorThunk() }
+
+    public var playgroundDescription: Any { return playgroundDescriptionThunk() }
+
+    @inline(__always)
+    @inlinable
+    public func receive(subscription: any Subscription) {
+        box.receive(subscription: subscription)
+    }
+
+    @inline(__always)
+    @inlinable
+    public func receive(_ value: Input) -> Subscribers.Demand {
+        return box.receive(value)
+    }
+
+    @inline(__always)
+    @inlinable
+    public func receive(completion: Subscribers.Completion<Failure>) {
+        box.receive(completion: completion)
     }
 }
