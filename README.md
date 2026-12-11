@@ -20,7 +20,7 @@ Name the branch `main`: there are no version tags until rule.codes' packages hav
 
 [pointfreeco-combine-schedulers](https://github.com/rule-forks/pointfreeco-combine-schedulers) depends on this one for its trait `OpenCombineSchedulers`.
 
-On macOS 27, seven of OpenCombine's tests fail against this package and against OpenCombine 0.14.0 itself: four in `DispatchQueueSchedulerTests`, `testMapKeyPathReflection`, and two in `PublisherConcurrencyTests`. On Linux with Swift 6.4, OpenCombine's test target does not build, here or upstream: `NotificationCenterTests` overrides methods that Linux Foundation does not let you override.
+On macOS 27, seven of OpenCombine's tests fail against this package and against OpenCombine 0.14.0 itself: four in `DispatchQueueSchedulerTests`, `testMapKeyPathReflection`, and two in `PublisherConcurrencyTests`. On Linux with Swift 6.4, OpenCombine's test target does not build, here or upstream: `NotificationCenterTests` overrides methods that Linux Foundation does not let you override. Without that file, 1486 tests run and `testMapKeyPathReflection` fails, here and upstream.
 
 ## License
 
