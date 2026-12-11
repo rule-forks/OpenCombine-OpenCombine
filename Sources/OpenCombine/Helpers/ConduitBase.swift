@@ -1,11 +1,4 @@
-//
-//  ConduitBase.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 25.06.2020.
-//
-
-internal class ConduitBase<Output, Failure: Error>: Subscription {
+internal class ConduitBase<Output, Failure: Swift.Error>: Subscription {
 
     internal init() {}
 
@@ -27,8 +20,10 @@ internal class ConduitBase<Output, Failure: Error>: Subscription {
 }
 
 extension ConduitBase: Equatable {
-    internal static func == (lhs: ConduitBase<Output, Failure>,
-                             rhs: ConduitBase<Output, Failure>) -> Bool {
+    internal static func == (
+        lhs: ConduitBase<Output, Failure>,
+        rhs: ConduitBase<Output, Failure>
+    ) -> Bool {
         return ObjectIdentifier(lhs) == ObjectIdentifier(rhs)
     }
 }

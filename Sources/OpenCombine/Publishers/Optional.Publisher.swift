@@ -1,25 +1,5 @@
-//
-//  Optional.Publisher.swift
-//  
-//
-//  Created by Sergej Jaskiewicz on 17.06.2019.
-//
-
 extension Optional {
 
-    /// A namespace for disambiguation when both OpenCombine and Combine are imported.
-    ///
-    /// Combine extends `Optional` with a nested type `Publisher`.
-    /// If you import both OpenCombine and Combine (either explicitly or implicitly,
-    /// e. g. when importing Foundation), you will not be able to write
-    /// `Optional<Int>.Publisher`, because Swift is unable to understand
-    /// which `Publisher` you're referring to.
-    ///
-    /// So you have to write `Optional<Int>.OCombine.Publisher`.
-    ///
-    /// This bug is tracked [here](https://bugs.swift.org/browse/SR-11183).
-    ///
-    /// You can omit this whenever Combine is not available (e. g. on Linux).
     public struct OCombine {
 
         fileprivate let optional: Optional
@@ -32,47 +12,27 @@ extension Optional {
             return Publisher(optional)
         }
 
-        /// The type of a Combine publisher that publishes the value of a Swift optional
-        /// instance to each subscriber exactly once, if the instance has any value at
-        /// all.
-        ///
-        /// In contrast with the `Just` publisher, which always produces a single value,
-        /// this publisher might not send any values and instead finish normally,
-        /// if `output` is `nil`.
         public struct Publisher: OpenCombine.Publisher {
 
-            /// The kind of value published by this publisher.
-            ///
-            /// This publisher produces the type wrapped by the optional.
             public typealias Output = Wrapped
 
-            /// The kind of error this publisher might publish.
-            ///
-            /// The optional publisher never produces errors.
             public typealias Failure = Never
 
-            /// The output to deliver to each subscriber.
             public let output: Wrapped?
 
-            /// Creates a publisher to emit the value of the optional, or to finish
-            /// immediately if the optional doesn't have a value.
-            ///
-            /// - Parameter output: The result to deliver to each subscriber.
             public init(_ output: Output?) {
                 self.output = output
             }
 
-            /// Implements the Publisher protocol by accepting the subscriber and
-            /// immediately publishing the optional’s value if it has one, or finishing
-            /// normally if it doesn’t.
-            ///
-            /// - Parameter subscriber: The subscriber to add.
             public func receive<Downstream: Subscriber>(subscriber: Downstream)
-                where Output == Downstream.Input, Failure == Downstream.Failure
-            {
-                if let output = output {
-                    subscriber.receive(subscription: Inner(value: output,
-                                                           downstream: subscriber))
+            where Output == Downstream.Input, Failure == Downstream.Failure {
+                if let output {
+                    subscriber.receive(
+                        subscription: Inner(
+                            value: output,
+                            downstream: subscriber
+                        )
+                    )
                 } else {
                     subscriber.receive(subscription: Subscriptions.empty)
                     subscriber.receive(completion: .finished)
@@ -85,32 +45,21 @@ extension Optional {
         return .init(self)
     }
 
-#if !canImport(Combine)
-    /// The type of a Combine publisher that publishes the value of a Swift optional
-    /// instance to each subscriber exactly once, if the instance has any value at
-    /// all.
-    ///
-    /// In contrast with the `Just` publisher, which always produces a single value,
-    /// this publisher might not send any values and instead finish normally,
-    /// if `output` is `nil`.
-    public typealias Publisher = OCombine.Publisher
+    #if !canImport(Combine)
+        public typealias Publisher = OCombine.Publisher
 
-    public var publisher: Publisher {
-        return Publisher(self)
-    }
-#endif
+        public var publisher: Publisher {
+            return Publisher(self)
+        }
+    #endif
 }
 
 extension Optional.OCombine {
-    private final class Inner<Downstream: Subscriber>
-        : Subscription,
-          CustomStringConvertible,
-          CustomReflectable,
-          CustomPlaygroundDisplayConvertible
-        where Downstream.Input == Wrapped
-    {
-        // NOTE: this class has been audited for thread safety.
-        // Combine doesn't use any locking here.
+    private final class Inner<Downstream: Subscriber>: Subscription,
+        CustomStringConvertible,
+        CustomReflectable,
+        CustomPlaygroundDisplayConvertible
+    where Downstream.Input == Wrapped {
 
         private var downstream: Downstream?
         private let output: Wrapped
@@ -260,10 +209,9 @@ extension Optional.OCombine.Publisher {
     public func output<RangeExpression: Swift.RangeExpression>(
         in range: RangeExpression
     ) -> Optional<Output>.OCombine.Publisher where RangeExpression.Bound == Int {
-        let range = range.relative(to: 0 ..< Int.max)
+        let range = range.relative(to: 0..<Int.max)
         precondition(range.lowerBound >= 0, "lowerBound must not be negative")
 
-        // I don't know why, but Combine has this precondition
         precondition(range.upperBound < .max - 1)
         return .init(
             output.flatMap { (range.lowerBound == 0 && range.upperBound != 0) ? $0 : nil }
