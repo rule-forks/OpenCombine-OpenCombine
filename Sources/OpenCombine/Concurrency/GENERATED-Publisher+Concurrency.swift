@@ -26,7 +26,7 @@
 
             fileprivate let inner: Inner
 
-            public mutating func next() async -> Element? {
+            @concurrent public mutating func next() async -> Element? {
                 return await withTaskCancellationHandler(
                     operation: { [inner] in await inner.next() },
                     onCancel: { [inner] in inner.cancel() }
@@ -167,7 +167,7 @@
 
             fileprivate let inner: Inner
 
-            public mutating func next() async throws -> Element? {
+            @concurrent public mutating func next() async throws -> Element? {
                 return try await withTaskCancellationHandler(
                     operation: { [inner] in try await inner.next() },
                     onCancel: { [inner] in inner.cancel() }

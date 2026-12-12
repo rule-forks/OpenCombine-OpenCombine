@@ -68,7 +68,7 @@ public struct ${instantiation}<Upstream: Publisher>: AsyncSequence
         ///   If the publisher terminates with an error, the call point receives
         ///   the error as a `throw`.
 % end
-        public mutating func next() async ${'throws ' if throwing else ''}-> Element? {
+        @concurrent public mutating func next() async ${'throws ' if throwing else ''}-> Element? {
             return ${'try ' if throwing else ''}await withTaskCancellationHandler(
                 operation: { [inner] in ${'try ' if throwing else ''}await inner.next() },
                 onCancel: { [inner] in inner.cancel() }
