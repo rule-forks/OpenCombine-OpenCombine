@@ -1,8 +1,12 @@
 # OpenCombine-OpenCombine
 
-The API of [OpenCombine](https://github.com/OpenCombine/OpenCombine) 0.14.0, over rule.codes. This package is under AGPL 3.0 only (`LICENSE.md`); a commercial licence is sold at https://rule.codes.
+Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
 
-Code that is written against OpenCombine builds against this one by changing the package it names. The modules are still `OpenCombine`, `OpenCombineDispatch`, `OpenCombineFoundation` and `OpenCombineShim`, and OpenCombine's own tests pass against it.
+A fork of `OpenCombine/OpenCombine`. Not affiliated with `OpenCombine`.
+
+The API of [OpenCombine](https://github.com/OpenCombine/OpenCombine) 0.14.0, over rule.codes.
+
+Code that is written against OpenCombine builds against this one when its manifest changes the lines below. The modules are still `OpenCombine`, `OpenCombineDispatch`, `OpenCombineFoundation` and `OpenCombineShim`, and OpenCombine's own tests pass against it.
 
 | OpenCombine's name | What gives it here |
 |---|---|
@@ -11,10 +15,22 @@ Code that is written against OpenCombine builds against this one by changing the
 | `OpenCombineShim` | OpenCombine's code: Apple's Combine where it can be imported, OpenCombine elsewhere |
 
 ```swift
-.package(url: "https://github.com/rule-forks/OpenCombine-OpenCombine", branch: "main")
+// OpenCombine's package
+.package(url: "https://github.com/OpenCombine/OpenCombine", from: "0.14.0")
+.product(name: "OpenCombineShim", package: "opencombine")
 
+// This fork
+.package(url: "https://github.com/rule-forks/OpenCombine-OpenCombine", branch: "main")
 .product(name: "OpenCombineShim", package: "OpenCombine-OpenCombine")
 ```
+
+SwiftPM names a package by the last part of its URL, so the `package:` name changes in every product the manifest takes from it. Where another dependency still takes `https://github.com/OpenCombine/OpenCombine`, the root package also sets a mirror, and SwiftPM fetches this fork in its place:
+
+```sh
+swift package config set-mirror --original https://github.com/OpenCombine/OpenCombine --mirror https://github.com/rule-forks/OpenCombine-OpenCombine
+```
+
+A dependency that names a version of the upstream then takes this fork's `main` as well, because the root package names that branch. A scratch package on Linux with Swift 6.4.2 proved these lines on 14 December 2026: with the mirror it builds, and without it SwiftPM refuses two packages with the same modules.
 
 Name the branch `main`: there are no version tags until rule.codes' packages have theirs. It builds with Swift 6.4 for Linux and for macOS, iOS, tvOS, watchOS and visionOS 27.
 
@@ -24,4 +40,4 @@ On macOS 27, seven of OpenCombine's tests fail against this package and against 
 
 ## License
 
-The names, documentation and code of OpenCombine are Sergej Jaskiewicz's and OpenCombine's contributors', under the MIT licence in `LICENSE`. This package's own code is under AGPL 3.0 only, in `LICENSE.md`.
+This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, documentation and code of OpenCombine are Sergej Jaskiewicz's and OpenCombine's contributors', under the MIT licence in `LICENSE-MIT`.
