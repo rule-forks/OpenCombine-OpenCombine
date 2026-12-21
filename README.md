@@ -36,7 +36,12 @@ Name the branch `main`: there are no version tags until rule.codes' packages hav
 
 [pointfreeco-combine-schedulers](https://github.com/rule-forks/pointfreeco-combine-schedulers) depends on this one for its trait `OpenCombineSchedulers`.
 
-On macOS 27, seven of OpenCombine's tests fail against this package and against OpenCombine 0.14.0 itself: four in `DispatchQueueSchedulerTests`, `testMapKeyPathReflection`, and two in `PublisherConcurrencyTests`. On Linux with Swift 6.4, OpenCombine's test target does not build, here or upstream: `NotificationCenterTests` overrides methods that Linux Foundation does not let you override. Without that file, 1486 tests run and `testMapKeyPathReflection` fails, here and upstream.
+On macOS 27, seven of OpenCombine's tests fail against this package and against OpenCombine 0.14.0 itself: four in `DispatchQueueSchedulerTests`, `testMapKeyPathReflection`, and two in `PublisherConcurrencyTests`.
+
+On Linux with Swift 6.4, `swift test` builds and runs OpenCombine's tests except one file, and one test fails:
+
+- `NotificationCenterTests` is left out of the build where Foundation is not Apple's. Its test double overrides five methods of `NotificationCenter`, which the open-source Foundation declares in an extension and does not let another module override. OpenCombine 0.14.0 does not build its tests there for the same reason. There, `Fork Tests` checks the publisher against a real `NotificationCenter` instead: demand, cancellation, the lifetime of the center, and equality.
+- `testMapKeyPathReflection` fails, as it does against OpenCombine 0.14.0. It looks for the text `KeyPath` in the description of a key path, and Swift now describes a key path as `\Int.<computed …>`. The mirror holds the key path itself, as OpenCombine's does; only the text of Swift's description changed.
 
 ## License
 

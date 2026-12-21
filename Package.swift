@@ -16,6 +16,13 @@ let supportedPlatforms: [Platform] = [
     .wasi,
 ]
 
+// Overrides methods of NotificationCenter that only Darwin's Foundation declares open.
+#if canImport(Darwin)
+    let testExclusions: [String] = []
+#else
+    let testExclusions = ["FoundationTests/NotificationCenterTests.swift"]
+#endif
+
 let package = Package(
     name: "OpenCombine-OpenCombine",
     platforms: [
@@ -91,10 +98,19 @@ let package = Package(
                     condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
                 ),
             ],
+            exclude: testExclusions,
             swiftSettings: [
                 .unsafeFlags(["-enable-testing"]),
                 .define("WASI", .when(platforms: [.wasi])),
             ]
+        ),
+        .testTarget(
+            name: "OpenCombine Fork Tests",
+            dependencies: [
+                .target(name: "OpenCombine"),
+                .target(name: "OpenCombineFoundation"),
+            ],
+            path: "Fork Tests"
         ),
     ],
     swiftLanguageModes: [.v5],
