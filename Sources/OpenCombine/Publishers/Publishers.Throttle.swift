@@ -19,7 +19,7 @@ extension Publisher {
         )
     }
 
-    // swiftlint:enable generic_type_name line_length
+    // swiftlint:enable line_length
 }
 
 extension Publishers {
