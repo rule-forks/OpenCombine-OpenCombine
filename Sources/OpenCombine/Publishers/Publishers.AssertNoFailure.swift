@@ -88,7 +88,7 @@ extension Publishers.AssertNoFailure {
 
             case .failure(let error):
                 let prefix = self.prefix.isEmpty ? "" : self.prefix + ": "
-                fatalError("\(prefix)\(error)", file: file, line: line)
+                assertionFailed("\(prefix)\(error)", file: file, line: line)
             }
         }
 
@@ -105,4 +105,8 @@ extension Publishers.AssertNoFailure {
 
         var playgroundDescription: Any { return description }
     }
+}
+
+private func assertionFailed(_ message: String, file: StaticString, line: UInt) -> Never {
+    fatalError(message, file: file, line: line)
 }

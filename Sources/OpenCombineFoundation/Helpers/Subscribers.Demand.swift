@@ -6,7 +6,14 @@ extension Subscribers.Demand {
         line: UInt = #line
     ) {
         if self == .none {
-            fatalError("API Violation: demand must not be zero", file: file, line: line)
+            APIViolationZeroDemand(file: file, line: line)
         }
     }
+}
+
+private func APIViolationZeroDemand(
+    file: StaticString = #file,
+    line: UInt = #line
+) -> Never {
+    fatalError("API Violation: demand must not be zero", file: file, line: line)
 }

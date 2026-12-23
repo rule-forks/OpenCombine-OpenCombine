@@ -22,13 +22,20 @@ internal func abstractMethod(file: StaticString = #file, line: UInt = #line) -> 
     fatalError("Abstract method call", file: file, line: line)
 }
 
+internal func APIViolationZeroDemand(
+    file: StaticString = #file,
+    line: UInt = #line
+) -> Never {
+    fatalError("API Violation: demand must not be zero", file: file, line: line)
+}
+
 extension Subscribers.Demand {
     internal func assertNonZero(
         file: StaticString = #file,
         line: UInt = #line
     ) {
         if self == .none {
-            fatalError("API Violation: demand must not be zero", file: file, line: line)
+            APIViolationZeroDemand(file: file, line: line)
         }
     }
 }
