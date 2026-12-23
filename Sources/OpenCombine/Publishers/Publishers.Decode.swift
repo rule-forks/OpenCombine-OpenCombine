@@ -6,7 +6,7 @@ extension Publishers {
 
     public struct Decode<Upstream: Publisher, Output: Decodable, Coder: TopLevelDecoder>: Publisher
     where Upstream.Output == Coder.Input {
-        public typealias Failure = Error
+        public typealias Failure = Swift.Error
 
         public let upstream: Upstream
 

@@ -4,7 +4,7 @@ extension Publishers {
 
         public typealias Output = Bool
 
-        public typealias Failure = Error
+        public typealias Failure = Swift.Error
 
         public let upstream: Upstream
 

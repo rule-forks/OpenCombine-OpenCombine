@@ -6,7 +6,7 @@ extension Publishers {
 
     public struct TryScan<Upstream: Publisher, Output>: Publisher {
 
-        public typealias Failure = Error
+        public typealias Failure = Swift.Error
 
         public let upstream: Upstream
 

@@ -2,7 +2,7 @@ extension Result {
 
     internal func tryMap<NewSuccess>(
         _ transform: (Success) throws -> NewSuccess
-    ) -> Result<NewSuccess, any Error> {
+    ) -> Result<NewSuccess, any Swift.Error> {
         switch self {
         case .success(let success):
             do {

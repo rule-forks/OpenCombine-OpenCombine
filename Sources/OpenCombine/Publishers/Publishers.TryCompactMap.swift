@@ -14,7 +14,7 @@ extension Publishers {
 
     public struct TryCompactMap<Upstream: Publisher, Output>: Publisher {
 
-        public typealias Failure = Error
+        public typealias Failure = Swift.Error
 
         public let upstream: Upstream
 

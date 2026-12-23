@@ -22,7 +22,7 @@ extension Publishers {
 
     public struct Encode<Upstream: Publisher, Coder: TopLevelEncoder>: Publisher
     where Upstream.Output: Encodable {
-        public typealias Failure = Error
+        public typealias Failure = Swift.Error
 
         public typealias Output = Coder.Output
 
