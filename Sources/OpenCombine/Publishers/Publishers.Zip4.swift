@@ -1,5 +1,3 @@
-// swiftlint:disable large_tuple
-
 #if canImport(OpenCombine_Helpers_Shims)
     import OpenCombine_Helpers_Shims
 #endif
