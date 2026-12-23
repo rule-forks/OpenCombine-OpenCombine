@@ -38,6 +38,9 @@ let package = Package(
         .library(name: "OpenCombineFoundation", targets: ["OpenCombineFoundation"]),
         .library(name: "OpenCombineShim", targets: ["OpenCombineShim"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/ownership", branch: "main")
+    ],
     targets: [
         .target(name: "COpenCombineHelpers"),
         .target(
@@ -46,7 +49,8 @@ let package = Package(
                 .target(
                     name: "COpenCombineHelpers",
                     condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
-                )
+                ),
+                .product(name: "Ownership", package: "ownership"),
             ],
             exclude: [
                 "RootProtocols.swift.gyb",
