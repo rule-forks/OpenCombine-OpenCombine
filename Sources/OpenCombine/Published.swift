@@ -100,8 +100,8 @@
                 """
         )
         public var wrappedValue: Value {
-            get { fatalError() }
-            set { fatalError() }  // swiftlint:disable:this unused_setter_value
+            get { fatalError("@Published is only available on properties of classes") }
+            set { fatalError("@Published is only available on properties of classes") }  // swiftlint:disable:this unused_setter_value
         }
         // swiftlint:enable let_var_whitespace
 
