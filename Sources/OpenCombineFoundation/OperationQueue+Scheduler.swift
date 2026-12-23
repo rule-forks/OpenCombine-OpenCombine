@@ -278,7 +278,8 @@ extension OperationQueue {
             options: SchedulerOptions?,
             _ action: @escaping () -> Void
         ) {
-            let op = BlockOperation(block: action)
+            nonisolated(unsafe) let action = action
+            let op = BlockOperation(block: { unsafe action() })
             queue.addOperation(op)
         }
 

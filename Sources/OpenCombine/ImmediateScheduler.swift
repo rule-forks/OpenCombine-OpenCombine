@@ -1,4 +1,4 @@
-public struct ImmediateScheduler: Scheduler {
+public struct ImmediateScheduler: Scheduler, Sendable {
 
     public struct SchedulerTimeType: Strideable {
 

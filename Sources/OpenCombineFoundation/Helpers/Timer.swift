@@ -34,11 +34,12 @@ internal struct Timer {
                 { block(Timer(underlyingTimer: $0)) }
             )
         #else
+            nonisolated(unsafe) let block = block
             underlyingTimer = UnderlyingTimer(
                 fire: date,
                 interval: interval,
                 repeats: repeats,
-                block: { block(Timer(underlyingTimer: $0)) }
+                block: { unsafe block(Timer(underlyingTimer: $0)) }
             )
         #endif
     }
@@ -96,7 +97,8 @@ extension RunLoop {
         #if canImport(Darwin)
             CFRunLoopPerformBlock(getCFRunLoop(), CFRunLoopMode.defaultMode.rawValue, block)
         #else
-            perform(block)
+            nonisolated(unsafe) let block = block
+            perform { unsafe block() }
         #endif
     }
 }

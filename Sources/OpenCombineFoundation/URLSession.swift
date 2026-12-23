@@ -75,7 +75,8 @@ extension URLSession.OCombine.DataTaskPublisher {
     private class Inner<Downstream: Subscriber>: Subscription,
         CustomStringConvertible,
         CustomReflectable,
-        CustomPlaygroundDisplayConvertible
+        CustomPlaygroundDisplayConvertible,
+        @unchecked Sendable
     where
         Downstream.Input == (data: Data, response: URLResponse),
         Downstream.Failure == URLError
@@ -112,7 +113,7 @@ extension URLSession.OCombine.DataTaskPublisher {
             if self.task == nil {
                 task = parent.session.dataTask(
                     with: parent.request,
-                    completionHandler: handleResponse
+                    completionHandler: { self.handleResponse(data: $0, response: $1, error: $2) }
                 )
             }
             self.demand += demand

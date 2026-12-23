@@ -33,18 +33,18 @@ extension DebugHook {
     internal static func getGlobalHook() -> DebugHook? {
         unsafe globalLock.lock()
         defer { unsafe globalLock.unlock() }
-        return globalHook
+        return unsafe globalHook
     }
 
     internal static func enable(_ handler: any _Introspection) {
         let hook: DebugHook
         unsafe DebugHook.globalLock.lock()
         defer { unsafe DebugHook.globalLock.unlock() }
-        if let _hook = DebugHook.globalHook {
+        if let _hook = unsafe DebugHook.globalHook {
             hook = _hook
         } else {
             hook = DebugHook()
-            DebugHook.globalHook = hook
+            unsafe DebugHook.globalHook = hook
         }
         unsafe hook.lock.lock()
         defer { unsafe hook.lock.unlock() }
@@ -54,28 +54,28 @@ extension DebugHook {
     internal static func disable(_ handler: any _Introspection) {
         unsafe DebugHook.globalLock.lock()
         defer { unsafe DebugHook.globalLock.unlock() }
-        guard let hook = DebugHook.globalHook else { return }
+        guard let hook = unsafe DebugHook.globalHook else { return }
         unsafe hook.lock.lock()
         hook.handlers.remove(Handler(handler: handler))
         let noMoreHandlers = hook.handlers.isEmpty
         unsafe hook.lock.unlock()
         if noMoreHandlers {
-            DebugHook.globalHook = nil
+            unsafe DebugHook.globalHook = nil
         }
     }
 
     internal static func handlerIsEnabled(_ handler: any _Introspection) -> Bool {
         unsafe DebugHook.globalLock.lock()
         defer { unsafe DebugHook.globalLock.unlock() }
-        guard let hook = DebugHook.globalHook else { return false }
+        guard let hook = unsafe DebugHook.globalHook else { return false }
         unsafe hook.lock.lock()
         defer { unsafe hook.lock.unlock() }
         return hook.handlers.contains(Handler(handler: handler))
     }
 
-    private static var globalHook: DebugHook?
+    private nonisolated(unsafe) static var globalHook: DebugHook?
 
-    private static let globalLock = unsafe UnfairLock.allocate()
+    private nonisolated(unsafe) static let globalLock = unsafe UnfairLock.allocate()
 
     internal var debugHandlers: [any _Introspection] {
         unsafe lock.lock()
