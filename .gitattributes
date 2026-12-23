@@ -1,3 +1,0 @@
-*.swift.gyb linguist-language=Swift
-
-**/GENERATED-* linguist-generated=true

@@ -22,8 +22,8 @@ extension Subscribers.Completion: Hashable where Failure: Hashable {}
 
 extension Subscribers.Completion {
     private enum CodingKeys: String, CodingKey {
-        case success = "success"
-        case error = "error"
+        case success
+        case error
     }
 }
 
