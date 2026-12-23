@@ -9,7 +9,7 @@ public struct Empty<Output, Failure: Swift.Error>: Publisher, Equatable {
         outputType: Output.Type,
         failureType: Failure.Type
     ) {
-        self.init(completeImmediately: completeImmediately)
+        self.completeImmediately = completeImmediately
     }
 
     public let completeImmediately: Bool
