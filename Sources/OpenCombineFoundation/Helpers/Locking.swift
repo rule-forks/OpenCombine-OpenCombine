@@ -1,7 +1,7 @@
 import OpenCombine
 
-#if canImport(COpenCombineHelpers)
-    import COpenCombineHelpers
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
 #endif
 
 internal typealias UnfairLock = __UnfairLock

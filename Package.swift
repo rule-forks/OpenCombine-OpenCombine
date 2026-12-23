@@ -41,12 +41,12 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ownership", branch: "main")
     ],
     targets: [
-        .target(name: "COpenCombineHelpers"),
+        .target(name: "OpenCombine Helpers Shims"),
         .target(
             name: "OpenCombine",
             dependencies: [
                 .target(
-                    name: "COpenCombineHelpers",
+                    name: "OpenCombine Helpers Shims",
                     condition: .when(platforms: platformsWithoutWASI)
                 ),
                 .product(name: "Ownership", package: "ownership"),
@@ -62,7 +62,7 @@ let package = Package(
             dependencies: [
                 .target(name: "OpenCombine"),
                 .target(
-                    name: "COpenCombineHelpers",
+                    name: "OpenCombine Helpers Shims",
                     condition: .when(platforms: platformsWithoutWASI)
                 ),
             ]

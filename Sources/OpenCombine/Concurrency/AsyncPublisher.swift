@@ -1,8 +1,8 @@
 #if canImport(_Concurrency) && compiler(>=5.5)
     public import _Concurrency
 #endif
-#if canImport(COpenCombineHelpers)
-    import COpenCombineHelpers
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
 #endif
 
 #if canImport(_Concurrency) && compiler(>=5.5) || compiler(>=5.5.1)

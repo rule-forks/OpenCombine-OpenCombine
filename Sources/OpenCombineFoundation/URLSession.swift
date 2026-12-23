@@ -5,8 +5,8 @@ public import OpenCombine
     public import FoundationNetworking
 #endif
 
-#if canImport(COpenCombineHelpers)
-    import COpenCombineHelpers
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
 #endif
 
 extension URLSession {
