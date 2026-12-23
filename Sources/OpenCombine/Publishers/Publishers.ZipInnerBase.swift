@@ -167,7 +167,7 @@ class ZipInnerBase<Downstream: Subscriber>: CustomStringConvertible {
 extension ZipInnerBase: Subscription {
     final func request(_ demand: Subscribers.Demand) {
         guard demand != .none else {
-            fatalError("A subscription takes a demand above none")
+            emptyDemandRequested()
         }
         unsafe lock.lock()
         downstreamDemand += demand
@@ -187,4 +187,11 @@ extension ZipInnerBase: Subscription {
         unsafe lock.unlock()
         subscriptionsToCancel.forEach { $0.cancel() }
     }
+}
+
+private func emptyDemandRequested(
+    file: StaticString = #file,
+    line: UInt = #line
+) -> Never {
+    fatalError("A subscription takes a demand above none", file: file, line: line)
 }

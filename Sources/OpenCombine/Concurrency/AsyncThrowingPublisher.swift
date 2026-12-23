@@ -51,6 +51,7 @@
     @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
     extension AsyncThrowingPublisher.Iterator {
 
+        // SAFETY: `lock` guards `pending`, `state` and `pendingDemand`; no continuation is resumed under it.
         @safe
         fileprivate final class Inner: Subscriber, Cancellable, @unchecked Sendable {
             typealias Input = Upstream.Output

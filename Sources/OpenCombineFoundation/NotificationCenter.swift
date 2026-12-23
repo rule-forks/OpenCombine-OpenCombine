@@ -91,6 +91,7 @@ extension Notification {
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible,
+        // SAFETY: `lock` guards `demand`, `center`, `object` and `observation`; `downstreamLock` serializes delivery.
         @unchecked Sendable
     where Downstream.Input == Notification, Downstream.Failure == Never {
         private let lock = unsafe UnfairLock.allocate()

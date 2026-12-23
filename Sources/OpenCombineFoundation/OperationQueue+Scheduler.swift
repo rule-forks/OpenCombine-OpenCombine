@@ -122,6 +122,7 @@ extension OperationQueue {
         public struct SchedulerOptions {
         }
 
+        // SAFETY: `stateLock` guards `action`, `queue`, `context` and `readyFromAfter`; `interval` is a `let`.
         @safe
         private final class DelayReadyOperation: Operation, Cancellable, @unchecked Sendable {
 
@@ -136,22 +137,18 @@ extension OperationQueue {
 
                 func cancel() {
                     unsafe lock.lock()
-                    guard let operation = self.operation else {
-                        unsafe lock.unlock()
-                        return
-                    }
+                    let current = self.operation
+                    self.operation = nil
                     unsafe lock.unlock()
-                    operation.action = nil
-                    operation.queue = nil
-                    operation.context = nil
-                    operation.cancel()
+                    current?.release()
+                    current?.cancel()
                 }
             }
 
             private static let readySchedulingQueue =
                 DispatchQueue(label: "DelayReadyOperation")
 
-            private let readyFromAfterLock = unsafe UnfairLock.allocate()
+            private let stateLock = unsafe UnfairLock.allocate()
             private var action: (() -> Void)?
             private var readyFromAfter = false
             private var queue: OperationQueue?
@@ -172,7 +169,7 @@ extension OperationQueue {
             }
 
             deinit {
-                unsafe readyFromAfterLock.deallocate()
+                unsafe stateLock.deallocate()
             }
 
             static func once(
@@ -213,16 +210,17 @@ extension OperationQueue {
             }
 
             override func main() {
-                guard let action = self.action.take() else { return }
+                unsafe stateLock.lock()
+                let pending = self.action.take()
+                unsafe stateLock.unlock()
+                guard let action = pending else { return }
                 action()
 
-                guard let queue = self.queue.take(),
-                    let context = self.context.take()
-                else {
-                    self.queue = nil
-                    self.context = nil
-                    return
-                }
+                unsafe stateLock.lock()
+                let nextQueue = self.queue.take()
+                let nextContext = self.context.take()
+                unsafe stateLock.unlock()
+                guard let queue = nextQueue, let context = nextContext else { return }
 
                 unsafe context.lock.lock()
                 if context.operation == nil {
@@ -241,6 +239,13 @@ extension OperationQueue {
                 nextOperation.becomeReady(after: interval.timeInterval, from: .now())
             }
 
+            private func release() {
+                unsafe stateLock.lock()
+                let released = (action.take(), queue.take(), context.take())
+                unsafe stateLock.unlock()
+                withExtendedLifetime(released) {}
+            }
+
             private func becomeReady(after: TimeInterval, from time: DispatchTime) {
                 DelayReadyOperation.readySchedulingQueue
                     .asyncAfter(deadline: time + after) { [weak self] in
@@ -255,9 +260,9 @@ extension OperationQueue {
                     willChangeValue(for: \.isReady)
                 #endif
 
-                unsafe readyFromAfterLock.lock()
+                unsafe stateLock.lock()
                 readyFromAfter = true
-                unsafe readyFromAfterLock.unlock()
+                unsafe stateLock.unlock()
 
                 #if canImport(Darwin) || swift(<5.1)
                     didChangeValue(forKey: "isReady")
@@ -268,8 +273,8 @@ extension OperationQueue {
 
             override var isReady: Bool {
                 guard super.isReady else { return false }
-                unsafe readyFromAfterLock.lock()
-                defer { unsafe readyFromAfterLock.unlock() }
+                unsafe stateLock.lock()
+                defer { unsafe stateLock.unlock() }
                 return readyFromAfter
             }
         }

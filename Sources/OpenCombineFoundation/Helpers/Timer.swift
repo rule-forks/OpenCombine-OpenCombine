@@ -57,32 +57,16 @@ internal struct Timer {
         )
     }
 
-    #if canImport(CoreFoundation)
+    #if canImport(Darwin)
         fileprivate func getCFRunLoopTimer() -> CFRunLoopTimer? {
-            #if canImport(Darwin)
-                return underlyingTimer
-            #elseif swift(<5.2)
-
-                let firstFieldOffset = MemoryLayout<Int>.size * 2
-
-                return
-                    Unmanaged
-                    .passUnretained(underlyingTimer)
-                    .toOpaque()
-                    .load(
-                        fromByteOffset: firstFieldOffset,
-                        as: CFRunLoopTimer?.self
-                    )
-            #else
-                fatalError("unreachable")
-            #endif
+            return underlyingTimer
         }
     #endif
 }
 
 extension RunLoop {
     internal func add(_ timer: Timer, forMode mode: RunLoop.Mode) {
-        #if canImport(Darwin) || swift(<5.2)
+        #if canImport(Darwin)
             CFRunLoopAddTimer(
                 getCFRunLoop(),
                 timer.getCFRunLoopTimer(),

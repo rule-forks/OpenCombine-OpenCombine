@@ -76,6 +76,7 @@ extension URLSession.OCombine.DataTaskPublisher {
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible,
+        // SAFETY: `lock` guards `parent`, `downstream`, `demand` and `task` after init.
         @unchecked Sendable
     where
         Downstream.Input == (data: Data, response: URLResponse),

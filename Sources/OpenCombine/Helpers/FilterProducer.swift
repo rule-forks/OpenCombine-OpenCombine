@@ -71,7 +71,7 @@ extension FilterProducer: Subscriber {
         switch state {
         case .awaitingSubscription:
             unsafe lock.unlock()
-            fatalError("Invalid state: Received value before receiving subscription")
+            valueBeforeSubscription()
 
         case .completed:
             unsafe lock.unlock()
@@ -109,7 +109,7 @@ extension FilterProducer: Subscriber {
         switch state {
         case .awaitingSubscription:
             unsafe lock.unlock()
-            fatalError("Invalid state: Received completion before receiving subscription")
+            completionReceivedBeforeSubscription()
 
         case .completed:
             unsafe lock.unlock()
@@ -140,7 +140,7 @@ extension FilterProducer: Subscription {
         switch state {
         case .awaitingSubscription:
             unsafe lock.unlock()
-            fatalError("Invalid state: Received request before sending subscription")
+            requestReceivedBeforeSubscription()
 
         case .completed:
             unsafe lock.unlock()
@@ -167,4 +167,25 @@ extension FilterProducer: Subscription {
 
 extension FilterProducer: CustomPlaygroundDisplayConvertible {
     internal var playgroundDescription: Any { return description }
+}
+
+private func valueBeforeSubscription(
+    file: StaticString = #file,
+    line: UInt = #line
+) -> Never {
+    fatalError("Invalid state: Received value before receiving subscription", file: file, line: line)
+}
+
+private func completionReceivedBeforeSubscription(
+    file: StaticString = #file,
+    line: UInt = #line
+) -> Never {
+    fatalError("Invalid state: Received completion before receiving subscription", file: file, line: line)
+}
+
+private func requestReceivedBeforeSubscription(
+    file: StaticString = #file,
+    line: UInt = #line
+) -> Never {
+    fatalError("Invalid state: Received request before sending subscription", file: file, line: line)
 }

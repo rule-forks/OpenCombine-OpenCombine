@@ -200,7 +200,7 @@ extension PublishedSubject {
     }
 
     internal func send(completion: Subscribers.Completion<Never>) {
-        fatalError("unreachable")
+        completionSentToPublished()
     }
 
     private func disassociate(_ conduit: ConduitBase<Output, Failure>) {
@@ -208,4 +208,11 @@ extension PublishedSubject {
         downstreams.remove(conduit)
         unsafe lock.unlock()
     }
+}
+
+private func completionSentToPublished(
+    file: StaticString = #file,
+    line: UInt = #line
+) -> Never {
+    fatalError("unreachable", file: file, line: line)
 }

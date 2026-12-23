@@ -42,8 +42,8 @@ extension Publishers {
         {
             let inner = Inner(
                 scheduler: scheduler,
-                options: options,
-                downstream: subscriber
+                downstream: subscriber,
+                options: options
             )
             upstream.subscribe(inner)
         }
@@ -70,8 +70,8 @@ extension Publishers.ReceiveOn {
 
         init(
             scheduler: Context,
-            options: Context.SchedulerOptions?,
-            downstream: Downstream
+            downstream: Downstream,
+            options: Context.SchedulerOptions?
         ) {
             self.downstream = downstream
             self.scheduler = scheduler
