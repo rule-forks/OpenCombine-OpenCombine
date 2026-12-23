@@ -13,24 +13,6 @@ extension NotificationCenter {
         public init(_ center: NotificationCenter) {
             self.center = center
         }
-
-        public struct Publisher: OpenCombine.Publisher {
-            public let center: NotificationCenter
-
-            public let name: Notification.Name
-
-            public let object: AnyObject?
-
-            public init(
-                center: NotificationCenter,
-                name: Notification.Name,
-                object: AnyObject? = nil
-            ) {
-                self.center = center
-                self.name = name
-                self.object = object
-            }
-        }
     }
 
     #if !canImport(Combine)

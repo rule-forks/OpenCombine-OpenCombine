@@ -6,14 +6,6 @@ extension Optional {
         fileprivate init(_ optional: Optional) {
             self.optional = optional
         }
-
-        public struct Publisher: OpenCombine.Publisher {
-            public let output: Wrapped?
-
-            public init(_ output: Output?) {
-                self.output = output
-            }
-        }
     }
 
     public var ocombine: OCombine {
@@ -92,8 +84,6 @@ extension Optional.OCombine.Inner {
 
     var playgroundDescription: Any { return description }
 }
-
-extension Optional.OCombine.Publisher: Equatable where Wrapped: Equatable {}
 
 extension Optional.OCombine.Publisher where Wrapped: Equatable {
 

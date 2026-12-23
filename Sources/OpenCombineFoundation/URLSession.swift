@@ -17,17 +17,6 @@ extension URLSession {
         public init(_ session: URLSession) {
             self.session = session
         }
-
-        public struct DataTaskPublisher: Publisher {
-            public let request: URLRequest
-
-            public let session: URLSession
-
-            public init(request: URLRequest, session: URLSession) {
-                self.request = request
-                self.session = session
-            }
-        }
     }
 
     #if !canImport(Combine)

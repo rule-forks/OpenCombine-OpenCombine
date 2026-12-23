@@ -5,7 +5,6 @@ extension Publishers.MapError {
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Upstream.Output == Downstream.Input {
-        typealias Input = Upstream.Output
         typealias Failure = Upstream.Failure
 
         private let downstream: Downstream
@@ -24,6 +23,8 @@ extension Publishers.MapError {
 }
 
 extension Publishers.MapError.Inner {
+    typealias Input = Upstream.Output
+
     var description: String { return "MapError" }
 
     var customMirror: Mirror { return Mirror(self, children: EmptyCollection()) }
