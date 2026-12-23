@@ -340,3 +340,14 @@ extension Subscribers {
 #if canImport(_Concurrency) && compiler(>=5.5) || compiler(>=5.5.1)
     extension Subscribers.Demand: Sendable {}
 #endif
+
+extension Subscribers.Demand {
+    internal func assertNonZero(
+        file: StaticString = #file,
+        line: UInt = #line
+    ) {
+        if self == .none {
+            APIViolationZeroDemand(file: file, line: line)
+        }
+    }
+}
