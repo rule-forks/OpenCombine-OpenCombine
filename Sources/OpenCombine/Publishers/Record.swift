@@ -89,8 +89,8 @@ extension Record: Codable where Output: Codable, Failure: Codable {}
 extension Record.Recording: Codable where Output: Codable, Failure: Codable {
 
     private enum CodingKeys: String, CodingKey {
-        case output = "output"
-        case completion = "completion"
+        case output
+        case completion
     }
 
     public init(from decoder: any Decoder) throws {
