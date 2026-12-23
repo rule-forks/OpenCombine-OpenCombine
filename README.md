@@ -44,7 +44,7 @@ On Linux with Swift 6.4, `swift test` builds and runs OpenCombine's tests except
 
 ## What differs from OpenCombine
 
-- test `OpenCombineTests.MapKeyPathTests.testMapKeyPathReflection`: accepted. The test looks for the text `KeyPath` in the description of a key path, and Swift now describes a key path as `\Int.<computed …>`, so that text is gone. It fails at OpenCombine 0.14.0 itself too. The mirror holds the key path itself, as OpenCombine's does; only the text of Swift's description changed.
+- test `OpenCombineTests.MapKeyPathTests.testMapKeyPathReflection`: accepted. The test looks for the text `KeyPath` in the description of a key path, and Swift now describes a key path as `\Int.<computed …>`, so that text is gone. It fails at OpenCombine 0.14.0 itself too. The mirror holds the key path itself, as OpenCombine's does; only the text of Swift's description changed. The copy of the test in this repository expects `\Int.` instead, so `swift test` passes; `rule codes fork oracle` runs OpenCombine's copy, which still fails.
 
 ## License
 
