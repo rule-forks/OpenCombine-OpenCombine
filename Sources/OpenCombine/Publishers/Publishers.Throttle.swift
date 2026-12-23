@@ -1,5 +1,5 @@
-#if canImport(COpenCombineHelpers)
-    import COpenCombineHelpers
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
 #endif
 
 extension Publisher {
@@ -19,7 +19,7 @@ extension Publisher {
         )
     }
 
-    // swiftlint:enable generic_type_name line_length
+    // swiftlint:enable line_length
 }
 
 extension Publishers {

@@ -41,22 +41,15 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ownership", branch: "main")
     ],
     targets: [
-        .target(name: "COpenCombineHelpers"),
+        .target(name: "OpenCombine Helpers Shims"),
         .target(
             name: "OpenCombine",
             dependencies: [
                 .target(
-                    name: "COpenCombineHelpers",
+                    name: "OpenCombine Helpers Shims",
                     condition: .when(platforms: platformsWithoutWASI)
                 ),
                 .product(name: "Ownership", package: "ownership"),
-            ],
-            exclude: [
-                "RootProtocols.swift.gyb",
-                "Concurrency/Publisher+Concurrency.swift.gyb",
-                "Publishers/Publishers.Encode.swift.gyb",
-                "Publishers/Publishers.MapKeyPath.swift.gyb",
-                "Publishers/Publishers.Catch.swift.gyb",
             ],
             swiftSettings: [.define("WASI", .when(platforms: [.wasi]))]
         ),
@@ -69,7 +62,7 @@ let package = Package(
             dependencies: [
                 .target(name: "OpenCombine"),
                 .target(
-                    name: "COpenCombineHelpers",
+                    name: "OpenCombine Helpers Shims",
                     condition: .when(platforms: platformsWithoutWASI)
                 ),
             ]

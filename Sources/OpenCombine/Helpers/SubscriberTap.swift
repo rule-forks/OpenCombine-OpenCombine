@@ -1,7 +1,3 @@
-internal protocol SubscriberTapMarker {
-    var inner: Any { mutating get }
-}
-
 internal struct SubscriberTap<Subscriber: OpenCombine.Subscriber>: OpenCombine.Subscriber,
     CustomStringConvertible,
     SubscriberTapMarker

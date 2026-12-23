@@ -1,3 +1,13 @@
+public protocol Publisher<Output, Failure> {
+
+    associatedtype Output
+
+    associatedtype Failure: Swift.Error
+
+    func receive<Subscriber: OpenCombine.Subscriber>(subscriber: Subscriber)
+    where Failure == Subscriber.Failure, Output == Subscriber.Input
+}
+
 extension Publisher {
 
     public func subscribe<Subscriber: OpenCombine.Subscriber>(_ subscriber: Subscriber)
@@ -31,5 +41,25 @@ extension Publisher {
         let subscriber = SubjectSubscriber(subject)
         self.subscribe(subscriber)
         return AnyCancellable(subscriber)
+    }
+}
+
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
+#endif
+
+extension Publisher {
+
+    public func buffer(
+        size: Int,
+        prefetch: Publishers.PrefetchStrategy,
+        whenFull: Publishers.BufferingStrategy<Failure>
+    ) -> Publishers.Buffer<Self> {
+        return .init(
+            upstream: self,
+            size: size,
+            prefetch: prefetch,
+            whenFull: whenFull
+        )
     }
 }

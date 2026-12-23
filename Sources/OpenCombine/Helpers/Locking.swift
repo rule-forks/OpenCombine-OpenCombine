@@ -1,12 +1,9 @@
-#if canImport(COpenCombineHelpers)
-    import COpenCombineHelpers
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
 #endif
 
 #if WASI
     internal struct __UnfairLock {  // swiftlint:disable:this type_name
-    }
-
-    internal struct __UnfairRecursiveLock {  // swiftlint:disable:this type_name
     }
 
     extension __UnfairLock {
@@ -14,13 +11,6 @@
         internal func lock() {}
         internal func unlock() {}
         internal func assertOwner() {}
-        internal func deallocate() {}
-    }
-
-    extension __UnfairRecursiveLock {
-        internal static func allocate() -> UnfairRecursiveLock { return .init() }
-        internal func lock() {}
-        internal func unlock() {}
         internal func deallocate() {}
     }
 #endif

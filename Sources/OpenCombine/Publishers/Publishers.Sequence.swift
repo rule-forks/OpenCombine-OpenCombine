@@ -1,5 +1,5 @@
-#if canImport(COpenCombineHelpers)
-    import COpenCombineHelpers
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
 #endif
 
 extension Publishers {
@@ -373,7 +373,7 @@ extension Publishers.Sequence where Elements: RangeReplaceableCollection {
         return prepend(elements)
     }
 
-    public func prepend<OtherSequence: Sequence>(
+    public func prepend<OtherSequence: Swift.Sequence>(
         _ elements: OtherSequence
     ) -> Publishers.Sequence<Elements, Failure>
     where OtherSequence.Element == Elements.Element {
@@ -400,7 +400,7 @@ extension Publishers.Sequence where Elements: RangeReplaceableCollection {
         return append(elements)
     }
 
-    public func append<OtherSequence: Sequence>(
+    public func append<OtherSequence: Swift.Sequence>(
         _ elements: OtherSequence
     ) -> Publishers.Sequence<Elements, Failure>
     where OtherSequence.Element == Elements.Element {

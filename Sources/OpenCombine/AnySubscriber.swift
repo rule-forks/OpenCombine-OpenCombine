@@ -67,111 +67,14 @@ public struct AnySubscriber<Input, Failure: Swift.Error>: Subscriber,
 
         box = ClosureBasedAnySubscriber(
             receiveSubscription ?? { _ in },
-            receiveValue ?? { _ in .none },
-            receiveCompletion ?? { _ in }
+            receiveValue: receiveValue ?? { _ in .none },
+            receiveCompletion: receiveCompletion ?? { _ in }
         )
 
         combineIdentifier = CombineIdentifier()
         descriptionThunk = { "Anonymous AnySubscriber" }
         customMirrorThunk = { Mirror(reflecting: "Anonymous AnySubscriber") }
         playgroundDescriptionThunk = { "Anonymous AnySubscriber" }
-    }
-}
-
-@usableFromInline
-internal class AnySubscriberBase<Input, Failure: Swift.Error>: Subscriber {
-
-    @inline(__always)
-    @inlinable
-    internal init() {}
-
-    @inline(__always)
-    @inlinable
-    deinit {}
-
-    @usableFromInline
-    internal func receive(subscription: any Subscription) {
-        abstractMethod()
-    }
-
-    @usableFromInline
-    internal func receive(_ input: Input) -> Subscribers.Demand {
-        abstractMethod()
-    }
-
-    @usableFromInline
-    internal func receive(completion: Subscribers.Completion<Failure>) {
-        abstractMethod()
-    }
-}
-
-@usableFromInline
-internal final class AnySubscriberBox<Base: Subscriber>: AnySubscriberBase<Base.Input, Base.Failure> {
-    @usableFromInline
-    internal let base: Base
-
-    @inlinable
-    internal init(_ base: Base) {
-        self.base = base
-    }
-
-    @inlinable
-    deinit {}
-
-    @inlinable
-    override internal func receive(subscription: any Subscription) {
-        base.receive(subscription: subscription)
-    }
-
-    @inlinable
-    override internal func receive(_ input: Base.Input) -> Subscribers.Demand {
-        return base.receive(input)
-    }
-
-    @inlinable
-    override internal func receive(completion: Subscribers.Completion<Base.Failure>) {
-        base.receive(completion: completion)
-    }
-}
-
-@usableFromInline
-internal final class ClosureBasedAnySubscriber<Input, Failure: Swift.Error>: AnySubscriberBase<Input, Failure> {
-    @usableFromInline
-    internal let receiveSubscriptionThunk: (any Subscription) -> Void
-
-    @usableFromInline
-    internal let receiveValueThunk: (Input) -> Subscribers.Demand
-
-    @usableFromInline
-    internal let receiveCompletionThunk: (Subscribers.Completion<Failure>) -> Void
-
-    @inlinable
-    internal init(
-        _ rcvSubscription: @escaping (any Subscription) -> Void,
-        _ rcvValue: @escaping (Input) -> Subscribers.Demand,
-        _ rcvCompletion: @escaping (Subscribers.Completion<Failure>) -> Void
-    ) {
-        receiveSubscriptionThunk = rcvSubscription
-        receiveValueThunk = rcvValue
-        receiveCompletionThunk = rcvCompletion
-    }
-
-    @inlinable
-    deinit {}
-
-    @inlinable
-    override internal func receive(subscription: any Subscription) {
-        receiveSubscriptionThunk(subscription)
-    }
-
-    @inlinable
-    override internal func receive(_ input: Input) -> Subscribers.Demand {
-        return receiveValueThunk(input)
-    }
-
-    @inlinable
-    override internal func receive(completion: Subscribers.Completion<Failure>) {
-        receiveCompletionThunk(completion)
     }
 }
 
