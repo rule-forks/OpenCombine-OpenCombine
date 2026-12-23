@@ -1,5 +1,3 @@
-// swiftlint:disable large_tuple
-
 extension Publisher {
     public func map<Result>(
         _ keyPath: KeyPath<Output, Result>

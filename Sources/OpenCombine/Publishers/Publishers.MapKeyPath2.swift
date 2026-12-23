@@ -1,5 +1,3 @@
-// swiftlint:disable large_tuple
-
 extension Publishers {
 
     public struct MapKeyPath2<Upstream: Publisher, Output0, Output1>: Publisher {

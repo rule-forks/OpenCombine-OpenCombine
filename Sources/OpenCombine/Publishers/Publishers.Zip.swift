@@ -1,5 +1,3 @@
-// swiftlint:disable large_tuple
-
 #if canImport(COpenCombineHelpers)
     import COpenCombineHelpers
 #endif

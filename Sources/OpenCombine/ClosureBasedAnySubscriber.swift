@@ -12,12 +12,12 @@ internal final class ClosureBasedAnySubscriber<Input, Failure: Swift.Error>: Any
     @inlinable
     internal init(
         _ rcvSubscription: @escaping (any Subscription) -> Void,
-        _ rcvValue: @escaping (Input) -> Subscribers.Demand,
-        _ rcvCompletion: @escaping (Subscribers.Completion<Failure>) -> Void
+        receiveValue: @escaping (Input) -> Subscribers.Demand,
+        receiveCompletion: @escaping (Subscribers.Completion<Failure>) -> Void
     ) {
         receiveSubscriptionThunk = rcvSubscription
-        receiveValueThunk = rcvValue
-        receiveCompletionThunk = rcvCompletion
+        receiveValueThunk = receiveValue
+        receiveCompletionThunk = receiveCompletion
     }
 
     @inlinable

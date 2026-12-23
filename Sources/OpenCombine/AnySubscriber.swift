@@ -67,8 +67,8 @@ public struct AnySubscriber<Input, Failure: Swift.Error>: Subscriber,
 
         box = ClosureBasedAnySubscriber(
             receiveSubscription ?? { _ in },
-            receiveValue ?? { _ in .none },
-            receiveCompletion ?? { _ in }
+            receiveValue: receiveValue ?? { _ in .none },
+            receiveCompletion: receiveCompletion ?? { _ in }
         )
 
         combineIdentifier = CombineIdentifier()
