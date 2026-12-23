@@ -1,5 +1,7 @@
 #if swift(>=5.1)
 
+    internal import Ownership
+
     extension Publisher where Failure == Never {
 
         public func assign(to published: inout Published<Output>.Publisher) {
@@ -33,16 +35,12 @@
             case value(Value)
             case publisher(Publisher)
         }
-        @propertyWrapper
-        private final class Box {
-            var wrappedValue: Storage
+        private let box: Ownership.Mutable<Storage>
 
-            init(wrappedValue: Storage) {
-                self.wrappedValue = wrappedValue
-            }
+        private var storage: Storage {
+            get { box.value }
+            nonmutating set { box.value = newValue }
         }
-
-        @Box private var storage: Storage
 
         internal var objectWillChange: ObservableObjectPublisher? {
             get {
@@ -64,7 +62,7 @@
         }
 
         public init(wrappedValue: Value) {
-            _storage = Box(wrappedValue: .value(wrappedValue))
+            box = .init(.value(wrappedValue))
         }
 
         public var projectedValue: Publisher {

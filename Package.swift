@@ -2,7 +2,7 @@
 
 import PackageDescription
 
-let supportedPlatforms: [Platform] = [
+let platformsWithoutWASI: [Platform] = [
     .macOS,
     .macCatalyst,
     .iOS,
@@ -13,7 +13,6 @@ let supportedPlatforms: [Platform] = [
     .linux,
     .android,
     .windows,
-    .wasi,
 ]
 
 // Overrides methods of NotificationCenter that only Darwin's Foundation declares open.
@@ -38,6 +37,9 @@ let package = Package(
         .library(name: "OpenCombineFoundation", targets: ["OpenCombineFoundation"]),
         .library(name: "OpenCombineShim", targets: ["OpenCombineShim"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/ownership", branch: "main")
+    ],
     targets: [
         .target(name: "COpenCombineHelpers"),
         .target(
@@ -45,8 +47,9 @@ let package = Package(
             dependencies: [
                 .target(
                     name: "COpenCombineHelpers",
-                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
-                )
+                    condition: .when(platforms: platformsWithoutWASI)
+                ),
+                .product(name: "Ownership", package: "ownership"),
             ],
             exclude: [
                 "RootProtocols.swift.gyb",
@@ -67,7 +70,7 @@ let package = Package(
                 .target(name: "OpenCombine"),
                 .target(
                     name: "COpenCombineHelpers",
-                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                    condition: .when(platforms: platformsWithoutWASI)
                 ),
             ]
         ),
@@ -77,11 +80,11 @@ let package = Package(
                 .target(name: "OpenCombine"),
                 .target(
                     name: "OpenCombineDispatch",
-                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                    condition: .when(platforms: platformsWithoutWASI)
                 ),
                 .target(
                     name: "OpenCombineFoundation",
-                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                    condition: .when(platforms: platformsWithoutWASI)
                 ),
             ]
         ),
@@ -91,11 +94,11 @@ let package = Package(
                 .target(name: "OpenCombine"),
                 .target(
                     name: "OpenCombineDispatch",
-                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                    condition: .when(platforms: platformsWithoutWASI)
                 ),
                 .target(
                     name: "OpenCombineFoundation",
-                    condition: .when(platforms: supportedPlatforms.filter { $0 != .wasi })
+                    condition: .when(platforms: platformsWithoutWASI)
                 ),
             ],
             exclude: testExclusions,
