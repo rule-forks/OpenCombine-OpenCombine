@@ -28,9 +28,9 @@ extension ConduitList {
         }
     }
 
-    internal func forEach(
-        _ body: (ConduitBase<Output, Failure>) throws -> Void
-    ) rethrows {
+    internal func forEach<E: Swift.Error>(
+        _ body: (ConduitBase<Output, Failure>) throws(E) -> Void
+    ) throws(E) {
         switch self {
         case .empty:
             break
@@ -39,7 +39,7 @@ extension ConduitList {
             try body(conduit)
 
         case .many(let set):
-            try set.forEach(body)
+            for conduit in set { try body(conduit) }
         }
     }
 
