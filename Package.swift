@@ -128,6 +128,5 @@ for target in package.targets where ![.system, .binary, .plugin, .macro, .test].
             .enableUpcomingFeature("InferIsolatedConformances"),
             .enableExperimentalFeature("Lifetimes"),
             .treatAllWarnings(as: .error),
-            .treatWarning("DeprecatedDeclaration", as: .warning),
         ]
 }
