@@ -37,9 +37,8 @@ class ZipInnerBase<Downstream: Subscriber>: CustomStringConvertible {
         unsafe lock.lock()
         child.state = .active
         let sendSubscriptionDownstream =
-            upstreamSubscriptions
-            .filter { $0.state == .waitingForSubscription }
-            .isEmpty
+            !upstreamSubscriptions
+            .contains { $0.state == .waitingForSubscription }
         unsafe lock.unlock()
 
         if sendSubscriptionDownstream {
