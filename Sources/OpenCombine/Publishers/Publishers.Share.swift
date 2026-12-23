@@ -8,13 +8,6 @@ extension Publisher {
 extension Publishers {
 
     public final class Share<Upstream: Publisher>: Publisher, Equatable {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
-        private typealias MulticastSubject = PassthroughSubject<Output, Failure>
-
         private let inner: Autoconnect<Multicast<Upstream, MulticastSubject>>
 
         public let upstream: Upstream
@@ -23,14 +16,22 @@ extension Publishers {
             self.inner = upstream.multicast(subject: .init()).autoconnect()
             self.upstream = upstream
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Input == Output, Downstream.Failure == Failure {
-            inner.subscribe(subscriber)
-        }
+extension Publishers.Share {
+    public typealias Output = Upstream.Output
 
-        public static func == (lhs: Share, rhs: Share) -> Bool {
-            return lhs === rhs
-        }
+    public typealias Failure = Upstream.Failure
+
+    private typealias MulticastSubject = PassthroughSubject<Output, Failure>
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Input == Output, Downstream.Failure == Failure {
+        inner.subscribe(subscriber)
+    }
+
+    public static func == (lhs: Publishers.Share<Upstream>, rhs: Publishers.Share<Upstream>) -> Bool {
+        return lhs === rhs
     }
 }

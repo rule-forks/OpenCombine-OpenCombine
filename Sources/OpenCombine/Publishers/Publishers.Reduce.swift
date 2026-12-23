@@ -26,9 +26,6 @@ extension Publisher {
 extension Publishers {
 
     public struct Reduce<Upstream: Publisher, Output>: Publisher {
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let initial: Output
@@ -44,38 +41,19 @@ extension Publishers {
             self.initial = initial
             self.nextPartialResult = nextPartialResult
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Output == Downstream.Input, Upstream.Failure == Downstream.Failure {
-            let inner = Inner(
-                downstream: subscriber,
-                initial: initial,
-                reduce: nextPartialResult
-            )
-            upstream.subscribe(inner)
-        }
     }
 }
 
 extension Publishers.Reduce {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
-        Downstream,
-        Upstream.Output,
-        Output,
-        Upstream.Failure,
-        (Output, Upstream.Output) -> Output
-    >
-    where Downstream.Input == Output, Upstream.Failure == Downstream.Failure {
-        override func receive(
-            newValue: Upstream.Output
-        ) -> PartialCompletion<Void, Downstream.Failure> {
-            guard let partial = result else {
-                preconditionFailure("Reduce has no initial result")
-            }
-            result = reduce(partial, newValue)
-            return .continue
-        }
+    public typealias Failure = Upstream.Failure
 
-        override var description: String { return "Reduce" }
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Output == Downstream.Input, Upstream.Failure == Downstream.Failure {
+        let inner = Inner(
+            downstream: subscriber,
+            initial: initial,
+            reduce: nextPartialResult
+        )
+        upstream.subscribe(inner)
     }
 }

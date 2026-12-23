@@ -12,13 +12,6 @@ internal class FilterProducer<
 >: CustomStringConvertible,
     CustomReflectable
 where Downstream.Input == Output {
-
-    private enum State {
-        case awaitingSubscription
-        case connected(any Subscription)
-        case completed
-    }
-
     internal final let filter: Filter
 
     internal final let downstream: Downstream
@@ -49,6 +42,14 @@ where Downstream.Input == Output {
     internal var customMirror: Mirror {
         let children = CollectionOfOne<Mirror.Child>(("downstream", downstream))
         return Mirror(self, children: children)
+    }
+}
+
+extension FilterProducer {
+    private enum State {
+        case awaitingSubscription
+        case connected(any Subscription)
+        case completed
     }
 }
 

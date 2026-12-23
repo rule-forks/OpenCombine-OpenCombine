@@ -6,7 +6,7 @@ extension Subscriptions {
 }
 
 extension Subscriptions {
-    private struct _EmptySubscription: Subscription,
+    fileprivate struct _EmptySubscription: Subscription,
         Sendable,
         CustomStringConvertible,
         CustomReflectable,
@@ -15,17 +15,19 @@ extension Subscriptions {
         let combineIdentifier = CombineIdentifier()
 
         private init() {}
-
-        func request(_ demand: Subscribers.Demand) {}
-
-        func cancel() {}
-
-        fileprivate static let singleton = _EmptySubscription()
-
-        var description: String { return "Empty" }
-
-        var customMirror: Mirror { return Mirror(self, children: EmptyCollection()) }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension Subscriptions._EmptySubscription {
+    fileprivate func request(_ demand: Subscribers.Demand) {}
+
+    fileprivate func cancel() {}
+
+    fileprivate static let singleton = Subscriptions._EmptySubscription()
+
+    fileprivate var description: String { return "Empty" }
+
+    fileprivate var customMirror: Mirror { return Mirror(self, children: EmptyCollection()) }
+
+    fileprivate var playgroundDescription: Any { return description }
 }

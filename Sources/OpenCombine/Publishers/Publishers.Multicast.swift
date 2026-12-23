@@ -27,30 +27,13 @@ extension Publishers {
         Upstream.Failure == SubjectType.Failure,
         Upstream.Output == SubjectType.Output
     {
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let createSubject: () -> SubjectType
 
         private let lock = unsafe UnfairLock.allocate()
 
-        private var subject: SubjectType?
-
-        private var lazySubject: SubjectType {
-            unsafe lock.lock()
-            if let subject {
-                unsafe lock.unlock()
-                return subject
-            }
-
-            let subject = createSubject()
-            self.subject = subject
-            unsafe lock.unlock()
-            return subject
-        }
+        var subject: SubjectType?
 
         public init(upstream: Upstream, createSubject: @escaping () -> SubjectType) {
             self.upstream = upstream
@@ -60,45 +43,49 @@ extension Publishers {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where
-            SubjectType.Failure == Downstream.Failure,
-            SubjectType.Output == Downstream.Input
-        {
-            lazySubject.subscribe(Inner(parent: self, downstream: subscriber))
+extension Publishers.Multicast {
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Upstream.Failure
+
+    private var lazySubject: SubjectType {
+        unsafe lock.lock()
+        if let subject {
+            unsafe lock.unlock()
+            return subject
         }
 
-        public func connect() -> any Cancellable {
-            return upstream.subscribe(lazySubject)
-        }
+        let subject = createSubject()
+        self.subject = subject
+        unsafe lock.unlock()
+        return subject
+    }
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where
+        SubjectType.Failure == Downstream.Failure,
+        SubjectType.Output == Downstream.Input
+    {
+        lazySubject.subscribe(Inner(parent: self, downstream: subscriber))
+    }
+
+    public func connect() -> any Cancellable {
+        return upstream.subscribe(lazySubject)
     }
 }
 
 extension Publishers.Multicast {
 
     @safe
-    private final class Inner<Downstream: Subscriber>: Subscriber,
+    fileprivate final class Inner<Downstream: Subscriber>: Subscriber,
         Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Upstream.Output == Downstream.Input, Upstream.Failure == Downstream.Failure {
-
-        typealias Input = Upstream.Output
-
-        typealias Failure = Upstream.Failure
-
-        private enum State {
-            case ready(upstream: Upstream, downstream: Downstream)
-            case subscribed(
-                upstream: Upstream,
-                downstream: Downstream,
-                subjectSubscription: any Subscription
-            )
-            case terminal
-        }
-
         private let lock = unsafe UnfairLock.allocate()
 
         private var state: State
@@ -113,75 +100,93 @@ extension Publishers.Multicast {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        fileprivate var description: String { return "Multicast" }
+extension Publishers.Multicast.Inner {
+    typealias Input = Upstream.Output
 
-        fileprivate var customMirror: Mirror {
-            return Mirror(self, children: EmptyCollection())
-        }
+    typealias Failure = Upstream.Failure
 
-        fileprivate var playgroundDescription: Any { return description }
+    var description: String { return "Multicast" }
 
-        func receive(subscription: any Subscription) {
-            unsafe lock.lock()
-            guard case .ready(let upstream, let downstream) = state else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            state = .subscribed(
-                upstream: upstream,
-                downstream: downstream,
-                subjectSubscription: subscription
-            )
+    var customMirror: Mirror {
+        return Mirror(self, children: EmptyCollection())
+    }
+
+    var playgroundDescription: Any { return description }
+
+    func receive(subscription: any Subscription) {
+        unsafe lock.lock()
+        guard case .ready(let upstream, let downstream) = state else {
             unsafe lock.unlock()
-            downstream.receive(subscription: self)
+            subscription.cancel()
+            return
         }
+        state = .subscribed(
+            upstream: upstream,
+            downstream: downstream,
+            subjectSubscription: subscription
+        )
+        unsafe lock.unlock()
+        downstream.receive(subscription: self)
+    }
 
-        func receive(_ input: Input) -> Subscribers.Demand {
-            unsafe lock.lock()
-            guard case .subscribed(_, let downstream, let subjectSubscription) = state else {
-                unsafe lock.unlock()
-                return .none
-            }
+    func receive(_ input: Input) -> Subscribers.Demand {
+        unsafe lock.lock()
+        guard case .subscribed(_, let downstream, let subjectSubscription) = state else {
             unsafe lock.unlock()
-            let newDemand = downstream.receive(input)
-            if newDemand > 0 {
-                subjectSubscription.request(newDemand)
-            }
             return .none
         }
-
-        func receive(completion: Subscribers.Completion<Failure>) {
-            unsafe lock.lock()
-            guard case .subscribed(_, let downstream, _) = state else {
-                unsafe lock.unlock()
-                return
-            }
-            state = .terminal
-            unsafe lock.unlock()
-            downstream.receive(completion: completion)
+        unsafe lock.unlock()
+        let newDemand = downstream.receive(input)
+        if newDemand > 0 {
+            subjectSubscription.request(newDemand)
         }
+        return .none
+    }
 
-        func request(_ demand: Subscribers.Demand) {
-            unsafe lock.lock()
-            guard case .subscribed(_, _, let subjectSubscription) = state else {
-                unsafe lock.unlock()
-                return
-            }
+    func receive(completion: Subscribers.Completion<Failure>) {
+        unsafe lock.lock()
+        guard case .subscribed(_, let downstream, _) = state else {
             unsafe lock.unlock()
-            subjectSubscription.request(demand)
+            return
         }
+        state = .terminal
+        unsafe lock.unlock()
+        downstream.receive(completion: completion)
+    }
 
-        func cancel() {
-            unsafe lock.lock()
-            guard case .subscribed(_, _, let subjectSubscription) = state else {
-                unsafe lock.unlock()
-                return
-            }
-            state = .terminal
+    func request(_ demand: Subscribers.Demand) {
+        unsafe lock.lock()
+        guard case .subscribed(_, _, let subjectSubscription) = state else {
             unsafe lock.unlock()
-            subjectSubscription.cancel()
+            return
         }
+        unsafe lock.unlock()
+        subjectSubscription.request(demand)
+    }
+
+    func cancel() {
+        unsafe lock.lock()
+        guard case .subscribed(_, _, let subjectSubscription) = state else {
+            unsafe lock.unlock()
+            return
+        }
+        state = .terminal
+        unsafe lock.unlock()
+        subjectSubscription.cancel()
+    }
+}
+
+extension Publishers.Multicast.Inner {
+    private enum State {
+        case ready(upstream: Upstream, downstream: Downstream)
+        case subscribed(
+            upstream: Upstream,
+            downstream: Downstream,
+            subjectSubscription: any Subscription
+        )
+        case terminal
     }
 }

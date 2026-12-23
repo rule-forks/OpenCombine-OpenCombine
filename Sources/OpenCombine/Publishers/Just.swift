@@ -246,12 +246,11 @@ extension Just {
 }
 
 extension Just {
-    private final class Inner<Downstream: Subscriber>: Subscription,
+    fileprivate final class Inner<Downstream: Subscriber>: Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output {
-
         private var downstream: Downstream?
         private let value: Output
 
@@ -259,26 +258,28 @@ extension Just {
             self.downstream = downstream
             self.value = value
         }
-
-        func request(_ demand: Subscribers.Demand) {
-            demand.assertNonZero()
-            guard let downstream = self.downstream.take() else { return }
-            _ = downstream.receive(value)
-            downstream.receive(completion: .finished)
-        }
-
-        func cancel() {
-            downstream = nil
-        }
-
-        var description: String { return "Just" }
-
-        var customMirror: Mirror {
-            return Mirror(self, unlabeledChildren: CollectionOfOne(value))
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension Just.Inner {
+    func request(_ demand: Subscribers.Demand) {
+        demand.assertNonZero()
+        guard let downstream = self.downstream.take() else { return }
+        _ = downstream.receive(value)
+        downstream.receive(completion: .finished)
+    }
+
+    func cancel() {
+        downstream = nil
+    }
+
+    var description: String { return "Just" }
+
+    var customMirror: Mirror {
+        return Mirror(self, unlabeledChildren: CollectionOfOne(value))
+    }
+
+    var playgroundDescription: Any { return description }
 }
 
 extension Just {

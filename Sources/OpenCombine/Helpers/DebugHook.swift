@@ -18,16 +18,8 @@ internal final class DebugHook {
 
 extension DebugHook {
 
-    private struct Handler: Hashable {
+    fileprivate struct Handler: Hashable {
         let handler: any _Introspection
-
-        static func == (lhs: Handler, rhs: Handler) -> Bool {
-            return lhs.handler === rhs.handler
-        }
-
-        func hash(into hasher: inout Hasher) {
-            hasher.combine(ObjectIdentifier(handler))
-        }
     }
 
     internal static func getGlobalHook() -> DebugHook? {
@@ -182,5 +174,15 @@ extension DebugHook {
         for debugHandler in debugHandlers {
             debugHandler.didCancel(subscription: subscription)
         }
+    }
+}
+
+extension DebugHook.Handler {
+    fileprivate static func == (lhs: DebugHook.Handler, rhs: DebugHook.Handler) -> Bool {
+        return lhs.handler === rhs.handler
+    }
+
+    fileprivate func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(handler))
     }
 }

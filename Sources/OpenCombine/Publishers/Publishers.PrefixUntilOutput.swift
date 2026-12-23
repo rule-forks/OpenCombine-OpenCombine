@@ -13,11 +13,6 @@ extension Publisher {
 
 extension Publishers {
     public struct PrefixUntilOutput<Upstream: Publisher, Other: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let other: Other
@@ -26,44 +21,25 @@ extension Publishers {
             self.upstream = upstream
             self.other = other
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Failure == Failure, Downstream.Input == Output {
-            upstream.subscribe(Inner(downstream: subscriber, trigger: other))
-        }
+extension Publishers.PrefixUntilOutput {
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Failure == Failure, Downstream.Input == Output {
+        upstream.subscribe(Inner(downstream: subscriber, trigger: other))
     }
 }
 
 extension Publishers.PrefixUntilOutput {
     @safe
-    private final class Inner<Downstream: Subscriber>: Subscriber,
+    fileprivate final class Inner<Downstream: Subscriber>: Subscriber,
         Subscription
     where Downstream.Input == Upstream.Output, Downstream.Failure == Upstream.Failure {
-        typealias Input = Upstream.Output
-
-        typealias Failure = Upstream.Failure
-
-        private struct Termination: Subscriber {
-
-            let inner: Inner
-
-            var combineIdentifier: CombineIdentifier {
-                return inner.combineIdentifier
-            }
-
-            func receive(subscription: any Subscription) {
-                inner.terminationReceive(subscription: subscription)
-            }
-
-            func receive(_ input: Other.Output) -> Subscribers.Demand {
-                return inner.terminationReceive(input)
-            }
-
-            func receive(completion: Subscribers.Completion<Other.Failure>) {
-                inner.terminationReceive(completion: completion)
-            }
-        }
-
         private var termination: Termination?
         private var prefixState = SubscriptionStatus.awaitingSubscription
         private var terminationState = SubscriptionStatus.awaitingSubscription
@@ -81,100 +57,130 @@ extension Publishers.PrefixUntilOutput {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        func receive(subscription: any Subscription) {
-            unsafe lock.lock()
-            guard case .awaitingSubscription = prefixState else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            prefixState = triggered ? .terminal : .subscribed(subscription)
+extension Publishers.PrefixUntilOutput.Inner {
+    typealias Input = Upstream.Output
+
+    typealias Failure = Upstream.Failure
+
+    func receive(subscription: any Subscription) {
+        unsafe lock.lock()
+        guard case .awaitingSubscription = prefixState else {
             unsafe lock.unlock()
-            downstream.receive(subscription: self)
+            subscription.cancel()
+            return
         }
+        prefixState = triggered ? .terminal : .subscribed(subscription)
+        unsafe lock.unlock()
+        downstream.receive(subscription: self)
+    }
 
-        func receive(_ input: Input) -> Subscribers.Demand {
-            unsafe lock.lock()
-            guard case .subscribed = prefixState else {
-                unsafe lock.unlock()
-                return .none
-            }
+    func receive(_ input: Input) -> Subscribers.Demand {
+        unsafe lock.lock()
+        guard case .subscribed = prefixState else {
             unsafe lock.unlock()
-            return downstream.receive(input)
-        }
-
-        func receive(completion: Subscribers.Completion<Failure>) {
-            unsafe lock.lock()
-            let prefixState = self.prefixState
-            let terminationSubscription = terminationState.subscription
-            self.prefixState = .terminal
-            terminationState = .terminal
-            termination = nil
-            unsafe lock.unlock()
-            terminationSubscription?.cancel()
-            if case .subscribed = prefixState {
-                downstream.receive(completion: completion)
-            }
-        }
-
-        func request(_ demand: Subscribers.Demand) {
-            unsafe lock.lock()
-            guard case .subscribed(let subscription) = prefixState else {
-                unsafe lock.unlock()
-                return
-            }
-            unsafe lock.unlock()
-            subscription.request(demand)
-        }
-
-        func cancel() {
-            unsafe lock.lock()
-            let prefixSubscription = prefixState.subscription
-            let terminationSubscription = terminationState.subscription
-            prefixState = .terminal
-            terminationState = .terminal
-            unsafe lock.unlock()
-            prefixSubscription?.cancel()
-            terminationSubscription?.cancel()
-        }
-
-        private func terminationReceive(subscription: some Subscription) {
-            unsafe lock.lock()
-            guard case .awaitingSubscription = terminationState else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            terminationState = .subscribed(subscription)
-            unsafe lock.unlock()
-            subscription.request(.max(1))
-        }
-
-        private func terminationReceive(_ input: Other.Output) -> Subscribers.Demand {
-            unsafe lock.lock()
-            guard case .subscribed = terminationState else {
-                unsafe lock.unlock()
-                return .none
-            }
-            let prefixSubscription = prefixState.subscription
-            prefixState = .terminal
-            terminationState = .terminal
-            termination = nil
-            triggered = true
-            unsafe lock.unlock()
-            prefixSubscription?.cancel()
-            downstream.receive(completion: .finished)
             return .none
         }
+        unsafe lock.unlock()
+        return downstream.receive(input)
+    }
 
-        private func terminationReceive(
-            completion: Subscribers.Completion<Other.Failure>
-        ) {
-            unsafe lock.lock()
-            terminationState = .terminal
-            termination = nil
-            unsafe lock.unlock()
+    func receive(completion: Subscribers.Completion<Failure>) {
+        unsafe lock.lock()
+        let prefixState = self.prefixState
+        let terminationSubscription = terminationState.subscription
+        self.prefixState = .terminal
+        terminationState = .terminal
+        termination = nil
+        unsafe lock.unlock()
+        terminationSubscription?.cancel()
+        if case .subscribed = prefixState {
+            downstream.receive(completion: completion)
         }
+    }
+
+    func request(_ demand: Subscribers.Demand) {
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = prefixState else {
+            unsafe lock.unlock()
+            return
+        }
+        unsafe lock.unlock()
+        subscription.request(demand)
+    }
+
+    func cancel() {
+        unsafe lock.lock()
+        let prefixSubscription = prefixState.subscription
+        let terminationSubscription = terminationState.subscription
+        prefixState = .terminal
+        terminationState = .terminal
+        unsafe lock.unlock()
+        prefixSubscription?.cancel()
+        terminationSubscription?.cancel()
+    }
+
+    private func terminationReceive(subscription: some Subscription) {
+        unsafe lock.lock()
+        guard case .awaitingSubscription = terminationState else {
+            unsafe lock.unlock()
+            subscription.cancel()
+            return
+        }
+        terminationState = .subscribed(subscription)
+        unsafe lock.unlock()
+        subscription.request(.max(1))
+    }
+
+    private func terminationReceive(_ input: Other.Output) -> Subscribers.Demand {
+        unsafe lock.lock()
+        guard case .subscribed = terminationState else {
+            unsafe lock.unlock()
+            return .none
+        }
+        let prefixSubscription = prefixState.subscription
+        prefixState = .terminal
+        terminationState = .terminal
+        termination = nil
+        triggered = true
+        unsafe lock.unlock()
+        prefixSubscription?.cancel()
+        downstream.receive(completion: .finished)
+        return .none
+    }
+
+    private func terminationReceive(
+        completion: Subscribers.Completion<Other.Failure>
+    ) {
+        unsafe lock.lock()
+        terminationState = .terminal
+        termination = nil
+        unsafe lock.unlock()
+    }
+}
+
+extension Publishers.PrefixUntilOutput.Inner {
+    fileprivate struct Termination: Subscriber {
+        let inner: Publishers.PrefixUntilOutput<Upstream, Other>.Inner<Downstream>
+    }
+}
+
+extension Publishers.PrefixUntilOutput.Inner.Termination {
+    fileprivate var combineIdentifier: CombineIdentifier {
+        return inner.combineIdentifier
+    }
+
+    fileprivate func receive(subscription: any Subscription) {
+        inner.terminationReceive(subscription: subscription)
+    }
+
+    fileprivate func receive(_ input: Other.Output) -> Subscribers.Demand {
+        return inner.terminationReceive(input)
+    }
+
+    fileprivate func receive(completion: Subscribers.Completion<Other.Failure>) {
+        inner.terminationReceive(completion: completion)
     }
 }

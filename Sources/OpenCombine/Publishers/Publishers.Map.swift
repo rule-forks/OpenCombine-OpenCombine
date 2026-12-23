@@ -26,9 +26,6 @@ extension Publisher {
 
 extension Publishers {
     public struct Map<Upstream: Publisher, Output>: Publisher {
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let transform: (Upstream.Output) -> Output
@@ -40,13 +37,17 @@ extension Publishers {
             self.upstream = upstream
             self.transform = transform
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Output == Downstream.Input, Downstream.Failure == Upstream.Failure {
-            upstream.subscribe(Inner(downstream: subscriber, map: transform))
-        }
     }
 
+}
+
+extension Publishers.Map {
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Output == Downstream.Input, Downstream.Failure == Upstream.Failure {
+        upstream.subscribe(Inner(downstream: subscriber, map: transform))
+    }
 }
 
 extension Publishers.Map {
@@ -66,15 +67,11 @@ extension Publishers.Map {
 
 extension Publishers.Map {
 
-    private struct Inner<Downstream: Subscriber>: Subscriber,
+    fileprivate struct Inner<Downstream: Subscriber>: Subscriber,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output, Downstream.Failure == Upstream.Failure {
-        typealias Input = Upstream.Output
-
-        typealias Failure = Upstream.Failure
-
         private let downstream: Downstream
 
         private let map: (Input) -> Output
@@ -85,25 +82,31 @@ extension Publishers.Map {
             self.downstream = downstream
             self.map = map
         }
-
-        func receive(subscription: any Subscription) {
-            downstream.receive(subscription: subscription)
-        }
-
-        func receive(_ input: Input) -> Subscribers.Demand {
-            return downstream.receive(map(input))
-        }
-
-        func receive(completion: Subscribers.Completion<Failure>) {
-            downstream.receive(completion: completion)
-        }
-
-        var description: String { return "Map" }
-
-        var customMirror: Mirror {
-            return Mirror(self, children: EmptyCollection())
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension Publishers.Map.Inner {
+    typealias Input = Upstream.Output
+
+    typealias Failure = Upstream.Failure
+
+    func receive(subscription: any Subscription) {
+        downstream.receive(subscription: subscription)
+    }
+
+    func receive(_ input: Input) -> Subscribers.Demand {
+        return downstream.receive(map(input))
+    }
+
+    func receive(completion: Subscribers.Completion<Failure>) {
+        downstream.receive(completion: completion)
+    }
+
+    var description: String { return "Map" }
+
+    var customMirror: Mirror {
+        return Mirror(self, children: EmptyCollection())
+    }
+
+    var playgroundDescription: Any { return description }
 }

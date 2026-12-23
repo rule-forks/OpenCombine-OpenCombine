@@ -1,11 +1,6 @@
 extension Publishers {
 
     public struct ContainsWhere<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Bool
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let predicate: (Upstream.Output) -> Bool
@@ -14,16 +9,22 @@ extension Publishers {
             self.upstream = upstream
             self.predicate = predicate
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Upstream.Failure == Downstream.Failure, Downstream.Input == Bool {
-            upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
-        }
     }
 }
 
 extension Publishers.ContainsWhere {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
+    public typealias Output = Bool
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Upstream.Failure == Downstream.Failure, Downstream.Input == Bool {
+        upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
+    }
+}
+
+extension Publishers.ContainsWhere {
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<
         Downstream,
         Upstream.Output, Bool,
         Upstream.Failure,

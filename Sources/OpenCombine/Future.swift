@@ -25,36 +25,11 @@ public final class Future<Output, Failure: Swift.Error>: Publisher {
 extension Future {
 
     @safe
-    private final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
+    fileprivate final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output, Downstream.Failure == Failure {
-        private enum State {
-            case active(Downstream, hasAnyDemand: Bool)
-            case terminal
-
-            var downstream: Downstream? {
-                switch self {
-                case .active(let downstream, hasAnyDemand: _):
-                    return downstream
-
-                case .terminal:
-                    return nil
-                }
-            }
-
-            var hasAnyDemand: Bool {
-                switch self {
-                case .active(_, let hasAnyDemand):
-                    return hasAnyDemand
-
-                case .terminal:
-                    return false
-                }
-            }
-        }
-
         private var parent: Future?
 
         private var state: State
@@ -71,42 +46,6 @@ extension Future {
         deinit {
             unsafe lock.deallocate()
             unsafe downstreamLock.deallocate()
-        }
-
-        fileprivate func lockedFulfill(
-            downstream: Downstream,
-            result: Result<Output, Failure>
-        ) {
-            switch result {
-            case .success(let output):
-                _ = downstream.receive(output)
-                downstream.receive(completion: .finished)
-
-            case .failure(let error):
-                downstream.receive(completion: .failure(error))
-            }
-        }
-
-        fileprivate func fulfill(_ result: Result<Output, Failure>) {
-            unsafe lock.lock()
-            guard case .active(let downstream, let hasAnyDemand) = state else {
-                unsafe lock.unlock()
-                return
-            }
-            if case .success = result, !hasAnyDemand {
-                unsafe lock.unlock()
-                return
-            }
-
-            state = .terminal
-            unsafe lock.unlock()
-            unsafe downstreamLock.lock()
-            lockedFulfill(downstream: downstream, result: result)
-            unsafe downstreamLock.unlock()
-            unsafe lock.lock()
-            let parent = self.parent.take()
-            unsafe lock.unlock()
-            parent?.disassociate(self)
         }
 
         override func offer(_ output: Output) {
@@ -157,22 +96,89 @@ extension Future {
                 unsafe lock.unlock()
             }
         }
+    }
+}
 
-        var description: String { return "Future" }
+extension Future.Conduit {
+    fileprivate func lockedFulfill(
+        downstream: Downstream,
+        result: Result<Output, Failure>
+    ) {
+        switch result {
+        case .success(let output):
+            _ = downstream.receive(output)
+            downstream.receive(completion: .finished)
 
-        var customMirror: Mirror {
-            unsafe lock.lock()
-            defer { unsafe lock.unlock() }
-            let children: [Mirror.Child] = [
-                ("parent", parent as Any),
-                ("downstream", state.downstream as Any),
-                ("hasAnyDemand", state.hasAnyDemand),
-                ("subject", parent as Any),
-            ]
-            return Mirror(self, children: children)
+        case .failure(let error):
+            downstream.receive(completion: .failure(error))
+        }
+    }
+
+    fileprivate func fulfill(_ result: Result<Output, Failure>) {
+        unsafe lock.lock()
+        guard case .active(let downstream, let hasAnyDemand) = state else {
+            unsafe lock.unlock()
+            return
+        }
+        if case .success = result, !hasAnyDemand {
+            unsafe lock.unlock()
+            return
         }
 
-        var playgroundDescription: Any { return description }
+        state = .terminal
+        unsafe lock.unlock()
+        unsafe downstreamLock.lock()
+        lockedFulfill(downstream: downstream, result: result)
+        unsafe downstreamLock.unlock()
+        unsafe lock.lock()
+        let parent = self.parent.take()
+        unsafe lock.unlock()
+        parent?.disassociate(self)
+    }
+
+    fileprivate var description: String { return "Future" }
+
+    fileprivate var customMirror: Mirror {
+        unsafe lock.lock()
+        defer { unsafe lock.unlock() }
+        let children: [Mirror.Child] = [
+            ("parent", parent as Any),
+            ("downstream", state.downstream as Any),
+            ("hasAnyDemand", state.hasAnyDemand),
+            ("subject", parent as Any),
+        ]
+        return Mirror(self, children: children)
+    }
+
+    fileprivate var playgroundDescription: Any { return description }
+}
+
+extension Future.Conduit {
+    fileprivate enum State {
+        case active(Downstream, hasAnyDemand: Bool)
+        case terminal
+    }
+}
+
+extension Future.Conduit.State {
+    fileprivate var downstream: Downstream? {
+        switch self {
+        case .active(let downstream, hasAnyDemand: _):
+            return downstream
+
+        case .terminal:
+            return nil
+        }
+    }
+
+    fileprivate var hasAnyDemand: Bool {
+        switch self {
+        case .active(_, let hasAnyDemand):
+            return hasAnyDemand
+
+        case .terminal:
+            return false
+        }
     }
 }
 

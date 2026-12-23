@@ -32,7 +32,9 @@ class ZipInnerBase<Downstream: Subscriber>: CustomStringConvertible {
     func dequeueValue() -> Downstream.Input {
         abstractMethod()
     }
+}
 
+extension ZipInnerBase {
     final func receivedSubscription(for child: some ZipChildSubscription) {
         unsafe lock.lock()
         child.state = .active

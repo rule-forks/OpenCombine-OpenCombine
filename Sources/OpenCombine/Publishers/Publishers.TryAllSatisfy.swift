@@ -1,11 +1,6 @@
 extension Publishers {
 
     public struct TryAllSatisfy<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Bool
-
-        public typealias Failure = Swift.Error
-
         public let upstream: Upstream
 
         public let predicate: (Upstream.Output) throws -> Bool
@@ -17,16 +12,22 @@ extension Publishers {
             self.upstream = upstream
             self.predicate = predicate
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Failure == any Swift.Error, Downstream.Input == Bool {
-            upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
-        }
     }
 }
 
 extension Publishers.TryAllSatisfy {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
+    public typealias Output = Bool
+
+    public typealias Failure = Swift.Error
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Failure == any Swift.Error, Downstream.Input == Bool {
+        upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
+    }
+}
+
+extension Publishers.TryAllSatisfy {
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<
         Downstream,
         Upstream.Output,
         Bool,

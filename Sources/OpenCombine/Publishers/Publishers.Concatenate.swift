@@ -49,10 +49,6 @@ extension Publishers {
 
     public struct Concatenate<Prefix: Publisher, Suffix: Publisher>: Publisher
     where Prefix.Failure == Suffix.Failure, Prefix.Output == Suffix.Output {
-        public typealias Output = Suffix.Output
-
-        public typealias Failure = Suffix.Failure
-
         public let prefix: Prefix
 
         public let suffix: Suffix
@@ -61,12 +57,18 @@ extension Publishers {
             self.prefix = prefix
             self.suffix = suffix
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Suffix.Failure == Downstream.Failure, Suffix.Output == Downstream.Input {
-            let inner = Inner(downstream: subscriber, suffix: suffix)
-            prefix.subscribe(Inner<Downstream>.PrefixSubscriber(inner: inner))
-        }
+extension Publishers.Concatenate {
+    public typealias Output = Suffix.Output
+
+    public typealias Failure = Suffix.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Suffix.Failure == Downstream.Failure, Suffix.Output == Downstream.Input {
+        let inner = Inner(downstream: subscriber, suffix: suffix)
+        prefix.subscribe(Inner<Downstream>.PrefixSubscriber(inner: inner))
     }
 }
 
@@ -79,18 +81,6 @@ extension Publishers.Concatenate {
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Suffix.Output, Downstream.Failure == Suffix.Failure {
-        typealias Input = Suffix.Output
-
-        typealias Failure = Suffix.Failure
-
-        fileprivate struct PrefixSubscriber {
-            let inner: Inner<Downstream>
-        }
-
-        fileprivate struct SuffixSubscriber {
-            let inner: Inner<Downstream>
-        }
-
         private let downstream: Downstream
 
         private var prefixState = SubscriptionStatus.awaitingSubscription
@@ -111,124 +101,142 @@ extension Publishers.Concatenate {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        func request(_ demand: Subscribers.Demand) {
-            unsafe lock.lock()
-            pending += demand
-            guard let subscription = prefixState.subscription ?? suffixState.subscription
-            else {
-                unsafe lock.unlock()
-                return
-            }
+extension Publishers.Concatenate.Inner {
+    typealias Input = Suffix.Output
+
+    typealias Failure = Suffix.Failure
+
+    func request(_ demand: Subscribers.Demand) {
+        unsafe lock.lock()
+        pending += demand
+        guard let subscription = prefixState.subscription ?? suffixState.subscription
+        else {
             unsafe lock.unlock()
-            subscription.request(demand)
+            return
         }
+        unsafe lock.unlock()
+        subscription.request(demand)
+    }
 
-        func cancel() {
-            unsafe lock.lock()
-            let upstreamSubscription =
-                prefixState.subscription ?? suffixState.subscription
-            prefixState = .terminal
-            suffixState = .terminal
+    func cancel() {
+        unsafe lock.lock()
+        let upstreamSubscription =
+            prefixState.subscription ?? suffixState.subscription
+        prefixState = .terminal
+        suffixState = .terminal
 
-            withExtendedLifetime(suffix) {
-                suffix = nil
-                unsafe lock.unlock()
-                upstreamSubscription?.cancel()
-            }
-        }
-
-        var description: String { return "Concatenate" }
-
-        var customMirror: Mirror {
-            return Mirror(self, children: EmptyCollection())
-        }
-
-        var playgroundDescription: Any { return description }
-
-        private func prefixReceive(subscription: some Subscription) {
-            unsafe lock.lock()
-            guard case .awaitingSubscription = prefixState else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            prefixState = .subscribed(subscription)
+        withExtendedLifetime(suffix) {
+            suffix = nil
             unsafe lock.unlock()
-            downstream.receive(subscription: self)
+            upstreamSubscription?.cancel()
         }
+    }
 
-        private func prefixReceive(_ input: Input) -> Subscribers.Demand {
-            unsafe lock.lock()
-            guard case .subscribed = prefixState, pending != .none else {
-                unsafe lock.unlock()
-                return .none
-            }
-            pending -= 1
+    var description: String { return "Concatenate" }
+
+    var customMirror: Mirror {
+        return Mirror(self, children: EmptyCollection())
+    }
+
+    var playgroundDescription: Any { return description }
+
+    private func prefixReceive(subscription: some Subscription) {
+        unsafe lock.lock()
+        guard case .awaitingSubscription = prefixState else {
             unsafe lock.unlock()
-            let newDemand = downstream.receive(input)
-            if newDemand == .none {
-                return .none
-            }
-            unsafe lock.lock()
-            pending += newDemand
-            unsafe lock.unlock()
-            return newDemand
+            subscription.cancel()
+            return
         }
+        prefixState = .subscribed(subscription)
+        unsafe lock.unlock()
+        downstream.receive(subscription: self)
+    }
 
-        private func prefixReceive(completion: Subscribers.Completion<Failure>) {
-            unsafe lock.lock()
-            guard case .subscribed = prefixState else {
-                unsafe lock.unlock()
-                return
-            }
-            prefixState = .terminal
+    private func prefixReceive(_ input: Input) -> Subscribers.Demand {
+        unsafe lock.lock()
+        guard case .subscribed = prefixState, pending != .none else {
             unsafe lock.unlock()
-            switch completion {
-            case .finished:
-                suffix?.subscribe(SuffixSubscriber(inner: self))
-
-            case .failure:
-                downstream.receive(completion: completion)
-            }
+            return .none
         }
-
-        private func suffixReceive(subscription: some Subscription) {
-            unsafe lock.lock()
-            guard case .awaitingSubscription = suffixState else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            suffixState = .subscribed(subscription)
-            let pending = self.pending
-            unsafe lock.unlock()
-            if pending != .none {
-                subscription.request(pending)
-            }
+        pending -= 1
+        unsafe lock.unlock()
+        let newDemand = downstream.receive(input)
+        if newDemand == .none {
+            return .none
         }
+        unsafe lock.lock()
+        pending += newDemand
+        unsafe lock.unlock()
+        return newDemand
+    }
 
-        private func suffixReceive(_ input: Input) -> Subscribers.Demand {
-            unsafe lock.lock()
-            guard case .subscribed = suffixState else {
-                unsafe lock.unlock()
-                return .none
-            }
+    private func prefixReceive(completion: Subscribers.Completion<Failure>) {
+        unsafe lock.lock()
+        guard case .subscribed = prefixState else {
             unsafe lock.unlock()
-            return downstream.receive(input)
+            return
         }
+        prefixState = .terminal
+        unsafe lock.unlock()
+        switch completion {
+        case .finished:
+            suffix?.subscribe(SuffixSubscriber(inner: self))
 
-        private func suffixReceive(completion: Subscribers.Completion<Failure>) {
-            unsafe lock.lock()
-            guard case .subscribed = suffixState else {
-                unsafe lock.unlock()
-                return
-            }
-            prefixState = .terminal
-            suffixState = .terminal
-            unsafe lock.unlock()
+        case .failure:
             downstream.receive(completion: completion)
         }
+    }
+
+    private func suffixReceive(subscription: some Subscription) {
+        unsafe lock.lock()
+        guard case .awaitingSubscription = suffixState else {
+            unsafe lock.unlock()
+            subscription.cancel()
+            return
+        }
+        suffixState = .subscribed(subscription)
+        let pending = self.pending
+        unsafe lock.unlock()
+        if pending != .none {
+            subscription.request(pending)
+        }
+    }
+
+    private func suffixReceive(_ input: Input) -> Subscribers.Demand {
+        unsafe lock.lock()
+        guard case .subscribed = suffixState else {
+            unsafe lock.unlock()
+            return .none
+        }
+        unsafe lock.unlock()
+        return downstream.receive(input)
+    }
+
+    private func suffixReceive(completion: Subscribers.Completion<Failure>) {
+        unsafe lock.lock()
+        guard case .subscribed = suffixState else {
+            unsafe lock.unlock()
+            return
+        }
+        prefixState = .terminal
+        suffixState = .terminal
+        unsafe lock.unlock()
+        downstream.receive(completion: completion)
+    }
+}
+
+extension Publishers.Concatenate.Inner {
+    fileprivate struct PrefixSubscriber {
+        let inner: Publishers.Concatenate<Prefix, Suffix>.Inner<Downstream>
+    }
+}
+
+extension Publishers.Concatenate.Inner {
+    fileprivate struct SuffixSubscriber {
+        let inner: Publishers.Concatenate<Prefix, Suffix>.Inner<Downstream>
     }
 }
 

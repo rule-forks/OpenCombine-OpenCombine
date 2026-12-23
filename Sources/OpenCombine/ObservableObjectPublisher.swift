@@ -19,34 +19,19 @@ public final class ObservableObjectPublisher: Publisher {
 }
 
 extension ObservableObjectPublisher {
-    private class Conduit: Hashable {
-
+    fileprivate class Conduit: Hashable {
         fileprivate func send() {
             abstractMethod()
-        }
-
-        fileprivate static func == (lhs: Conduit, rhs: Conduit) -> Bool {
-            return lhs === rhs
-        }
-
-        fileprivate func hash(into hasher: inout Hasher) {
-            hasher.combine(ObjectIdentifier(self))
         }
     }
 
     @safe
-    private final class Inner<Downstream: Subscriber>: Conduit,
+    fileprivate final class Inner<Downstream: Subscriber>: Conduit,
         Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Void, Downstream.Failure == Never {
-        private enum State {
-            case initialized
-            case active
-            case terminal
-        }
-
         private weak var parent: ObservableObjectPublisher?
         private let downstream: Downstream
         private let downstreamLock = unsafe UnfairRecursiveLock.allocate()
@@ -73,32 +58,52 @@ extension ObservableObjectPublisher {
                 unsafe downstreamLock.unlock()
             }
         }
+    }
+}
 
-        func request(_ demand: Subscribers.Demand) {
-            unsafe lock.lock()
-            if state == .initialized {
-                state = .active
-            }
-            unsafe lock.unlock()
+extension ObservableObjectPublisher.Conduit {
+    static func == (lhs: ObservableObjectPublisher.Conduit, rhs: ObservableObjectPublisher.Conduit) -> Bool {
+        return lhs === rhs
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(self))
+    }
+}
+
+extension ObservableObjectPublisher.Inner {
+    func request(_ demand: Subscribers.Demand) {
+        unsafe lock.lock()
+        if state == .initialized {
+            state = .active
         }
+        unsafe lock.unlock()
+    }
 
-        func cancel() {
-            unsafe lock.lock()
-            state = .terminal
-            unsafe lock.unlock()
-            parent?.remove(self)
-        }
+    func cancel() {
+        unsafe lock.lock()
+        state = .terminal
+        unsafe lock.unlock()
+        parent?.remove(self)
+    }
 
-        var description: String { return "ObservableObjectPublisher" }
+    var description: String { return "ObservableObjectPublisher" }
 
-        var customMirror: Mirror {
-            let children = CollectionOfOne<Mirror.Child>(("downstream", downstream))
-            return Mirror(self, children: children)
-        }
+    var customMirror: Mirror {
+        let children = CollectionOfOne<Mirror.Child>(("downstream", downstream))
+        return Mirror(self, children: children)
+    }
 
-        var playgroundDescription: Any {
-            return description
-        }
+    var playgroundDescription: Any {
+        return description
+    }
+}
+
+extension ObservableObjectPublisher.Inner {
+    private enum State {
+        case initialized
+        case active
+        case terminal
     }
 }
 

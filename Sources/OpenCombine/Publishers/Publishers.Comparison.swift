@@ -39,11 +39,6 @@ extension Publisher {
 extension Publishers {
 
     public struct Comparison<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let areInIncreasingOrder: (Upstream.Output, Upstream.Output) -> Bool
@@ -55,24 +50,30 @@ extension Publishers {
             self.upstream = upstream
             self.areInIncreasingOrder = areInIncreasingOrder
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where
-            Upstream.Failure == Downstream.Failure,
-            Upstream.Output == Downstream.Input
-        {
-            let inner = Inner(
-                downstream: subscriber,
-                areInIncreasingOrder: areInIncreasingOrder
-            )
-            upstream.subscribe(inner)
-        }
     }
 
 }
 
 extension Publishers.Comparison {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where
+        Upstream.Failure == Downstream.Failure,
+        Upstream.Output == Downstream.Input
+    {
+        let inner = Inner(
+            downstream: subscriber,
+            areInIncreasingOrder: areInIncreasingOrder
+        )
+        upstream.subscribe(inner)
+    }
+}
+
+extension Publishers.Comparison {
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<
         Downstream,
         Upstream.Output,
         Upstream.Output,

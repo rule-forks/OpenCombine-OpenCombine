@@ -1,0 +1,116 @@
+#if canImport(_Concurrency) && compiler(>=5.5)
+    import _Concurrency
+#endif
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
+#endif
+
+#if canImport(_Concurrency) && compiler(>=5.5) || compiler(>=5.5.1)
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    extension AsyncPublisher.Iterator {
+
+        // SAFETY: `lock` guards `pending`, `state` and `pendingDemand`; no continuation is resumed under it.
+        @safe
+        final class Inner: Subscriber, Cancellable, @unchecked Sendable {
+            private let lock = unsafe UnfairLock.allocate()
+            private var pending: [UnsafeContinuation<Input?, Never>] = unsafe []
+            private var state = State.awaitingSubscription
+            private var pendingDemand = Subscribers.Demand.none
+
+            deinit {
+                unsafe lock.deallocate()
+            }
+        }
+    }
+
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    extension AsyncPublisher.Iterator.Inner {
+        typealias Input = Upstream.Output
+
+        typealias Failure = Upstream.Failure
+
+        func receive(subscription: any Subscription) {
+            unsafe lock.lock()
+            guard case .awaitingSubscription = state else {
+                unsafe lock.unlock()
+                subscription.cancel()
+                return
+            }
+            state = .subscribed(subscription)
+            let pendingDemand = self.pendingDemand
+            self.pendingDemand = .none
+            unsafe lock.unlock()
+            if pendingDemand != .none {
+                subscription.request(pendingDemand)
+            }
+        }
+
+        func receive(_ input: Input) -> Subscribers.Demand {
+            unsafe lock.lock()
+            guard case .subscribed = state else {
+                let pending = unsafe self.pending.take()
+                unsafe lock.unlock()
+                unsafe pending.resumeAllWithNil()
+                return .none
+            }
+            unsafe precondition(!pending.isEmpty, "Received an output without requesting demand")
+            let continuation = unsafe pending.removeFirst()
+            unsafe lock.unlock()
+            unsafe continuation.resume(returning: Transfer(value: input).value)
+            return .none
+        }
+
+        func receive(completion: Subscribers.Completion<Failure>) {
+            unsafe lock.lock()
+            state = .terminal
+            let pending = unsafe self.pending.take()
+            unsafe lock.unlock()
+            unsafe pending.resumeAllWithNil()
+        }
+
+        func cancel() {
+            unsafe lock.lock()
+            let pending = unsafe self.pending.take()
+            guard case .subscribed(let subscription) = state else {
+                state = .terminal
+                unsafe lock.unlock()
+                unsafe pending.resumeAllWithNil()
+                return
+            }
+            state = .terminal
+            unsafe lock.unlock()
+            subscription.cancel()
+            unsafe pending.resumeAllWithNil()
+        }
+
+        func next() async -> Input? {
+            return unsafe await withUnsafeContinuation { continuation in
+                unsafe lock.lock()
+                switch state {
+                case .awaitingSubscription:
+                    unsafe pending.append(continuation)
+                    pendingDemand += 1
+                    unsafe lock.unlock()
+
+                case .subscribed(let subscription):
+                    unsafe pending.append(continuation)
+                    unsafe lock.unlock()
+                    subscription.request(.max(1))
+
+                case .terminal:
+                    unsafe lock.unlock()
+                    unsafe continuation.resume(returning: nil)
+                }
+            }
+        }
+    }
+
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    extension AsyncPublisher.Iterator.Inner {
+        private enum State {
+            case awaitingSubscription
+            case subscribed(any Subscription)
+            case terminal
+        }
+    }
+#endif

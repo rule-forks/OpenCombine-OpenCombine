@@ -12,7 +12,6 @@ internal class ReduceProducer<
 >: CustomStringConvertible,
     CustomReflectable
 where Downstream.Input == Output {
-
     internal final var result: Output?
 
     private let initial: Output?
@@ -65,7 +64,9 @@ where Downstream.Input == Output {
         ]
         return Mirror(self, children: children)
     }
+}
 
+extension ReduceProducer {
     private func receiveFinished() {
         guard !cancelled, !completed, !upstreamCompleted else {
             unsafe lock.unlock()
@@ -107,7 +108,6 @@ where Downstream.Input == Output {
         }
         downstream.receive(completion: .finished)
     }
-
 }
 
 extension ReduceProducer: Subscriber {

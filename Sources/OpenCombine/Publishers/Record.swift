@@ -3,7 +3,6 @@
 #endif
 
 public struct Record<Output, Failure: Swift.Error>: Publisher {
-
     public let recording: Recording
 
     public init(record: (inout Recording) -> Void) {
@@ -19,7 +18,9 @@ public struct Record<Output, Failure: Swift.Error>: Publisher {
     public init(output: [Output], completion: Subscribers.Completion<Failure>) {
         self.init(recording: Recording(output: output, completion: completion))
     }
+}
 
+extension Record {
     public func receive<Downstream: Subscriber>(subscriber: Downstream)
     where Output == Downstream.Input, Failure == Downstream.Failure {
         if recording.output.isEmpty {
@@ -32,54 +33,6 @@ public struct Record<Output, Failure: Swift.Error>: Publisher {
                 completion: recording.completion
             )
             subscriber.receive(subscription: inner)
-        }
-    }
-
-    public struct Recording {
-
-        public typealias Input = Output
-
-        private enum State {
-            case input
-            case complete
-        }
-
-        private var state: State
-
-        public private(set) var output: [Output]
-
-        public private(set) var completion: Subscribers.Completion<Failure>
-
-        public init() {
-            state = .input
-            output = []
-            completion = .finished
-        }
-
-        public init(
-            output: [Output],
-            completion: Subscribers.Completion<Failure> = .finished
-        ) {
-            self.state = .complete
-            self.output = output
-            self.completion = completion
-        }
-
-        public mutating func receive(_ input: Input) {
-            precondition(
-                state == .input,
-                "Receiving values after completion is not allowed"
-            )
-            output.append(input)
-        }
-
-        public mutating func receive(completion: Subscribers.Completion<Failure>) {
-            precondition(
-                state == .input,
-                "Receiving completion more than once is not allowed"
-            )
-            self.completion = completion
-            self.state = .complete
         }
     }
 }
@@ -117,12 +70,11 @@ extension Record.Recording: Codable where Output: Codable, Failure: Codable {
 extension Record {
 
     @safe
-    private final class Inner<Downstream: Subscriber>: Subscription,
+    fileprivate final class Inner<Downstream: Subscriber>: Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output, Downstream.Failure == Failure {
-
         private var sequence: [Output]?
         private let completion: Subscribers.Completion<Failure>
         private var downstream: Downstream?
@@ -147,67 +99,69 @@ extension Record {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        var description: String {
-            unsafe lock.lock()
-            defer { unsafe lock.unlock() }
-            return sequence.map { $0.description } ?? "Cancelled Events"
+extension Record.Inner {
+    var description: String {
+        unsafe lock.lock()
+        defer { unsafe lock.unlock() }
+        return sequence.map { $0.description } ?? "Cancelled Events"
+    }
+
+    var customMirror: Mirror {
+        unsafe lock.lock()
+        defer { unsafe lock.unlock() }
+        let children: [Mirror.Child] = [
+            ("sequence", sequence ?? [Output]()),
+            ("completion", completion),
+        ]
+        return Mirror(self, children: children)
+    }
+
+    var playgroundDescription: Any { return description }
+
+    func request(_ demand: Subscribers.Demand) {
+        unsafe lock.lock()
+        guard downstream != nil else {
+            unsafe lock.unlock()
+            return
+        }
+        pendingDemand += demand
+        if recursion {
+            unsafe lock.unlock()
+            return
         }
 
-        var customMirror: Mirror {
-            unsafe lock.lock()
-            defer { unsafe lock.unlock() }
-            let children: [Mirror.Child] = [
-                ("sequence", sequence ?? [Output]()),
-                ("completion", completion),
-            ]
-            return Mirror(self, children: children)
-        }
-
-        var playgroundDescription: Any { return description }
-
-        func request(_ demand: Subscribers.Demand) {
-            unsafe lock.lock()
-            guard downstream != nil else {
+        while let downstream = self.downstream, pendingDemand > 0 {
+            if let current = self.next {
+                pendingDemand -= 1
+                let next = iterator.next()
+                recursion = true
                 unsafe lock.unlock()
+                let additionalDemand = downstream.receive(current)
+                unsafe lock.lock()
+                recursion = false
+                pendingDemand += additionalDemand
+                self.next = next
+            }
+
+            if next == nil {
+                self.downstream = nil
+                self.sequence = nil
+                unsafe lock.unlock()
+                downstream.receive(completion: completion)
                 return
             }
-            pendingDemand += demand
-            if recursion {
-                unsafe lock.unlock()
-                return
-            }
-
-            while let downstream = self.downstream, pendingDemand > 0 {
-                if let current = self.next {
-                    pendingDemand -= 1
-                    let next = iterator.next()
-                    recursion = true
-                    unsafe lock.unlock()
-                    let additionalDemand = downstream.receive(current)
-                    unsafe lock.lock()
-                    recursion = false
-                    pendingDemand += additionalDemand
-                    self.next = next
-                }
-
-                if next == nil {
-                    self.downstream = nil
-                    self.sequence = nil
-                    unsafe lock.unlock()
-                    downstream.receive(completion: completion)
-                    return
-                }
-            }
-
-            unsafe lock.unlock()
         }
 
-        func cancel() {
-            unsafe lock.lock()
-            downstream = nil
-            sequence = nil
-            unsafe lock.unlock()
-        }
+        unsafe lock.unlock()
+    }
+
+    func cancel() {
+        unsafe lock.lock()
+        downstream = nil
+        sequence = nil
+        unsafe lock.unlock()
     }
 }

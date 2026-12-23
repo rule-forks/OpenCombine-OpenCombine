@@ -15,11 +15,6 @@ extension Publisher {
 extension Publishers {
 
     public struct Print<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         public let prefix: String
 
         public let upstream: Upstream
@@ -35,35 +30,29 @@ extension Publishers {
             self.prefix = prefix
             self.stream = stream
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Failure == Downstream.Failure, Output == Downstream.Input {
-            let inner = Inner(downstream: subscriber, parent: self)
-            upstream.subscribe(inner)
-        }
+extension Publishers.Print {
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Failure == Downstream.Failure, Output == Downstream.Input {
+        let inner = Inner(downstream: subscriber, parent: self)
+        upstream.subscribe(inner)
     }
 }
 
 extension Publishers.Print {
     @safe
-    private final class Inner<Downstream: Subscriber>: Subscriber,
+    fileprivate final class Inner<Downstream: Subscriber>: Subscriber,
         Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     {
-        typealias Input = Downstream.Input
-        typealias Failure = Downstream.Failure
-
-        private struct PrintTarget: TextOutputStream {
-
-            var stream: any TextOutputStream
-
-            mutating func write(_ string: String) {
-                stream.write(string)
-            }
-        }
-
         private var downstream: Downstream
         private let prefix: String
         private var stream: PrintTarget?
@@ -79,86 +68,104 @@ extension Publishers.Print {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        func receive(subscription: any Subscription) {
-            log("\(prefix)receive subscription: (\(subscription))")
-            unsafe lock.lock()
-            guard case .awaitingSubscription = status else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            status = .subscribed(subscription)
-            unsafe lock.unlock()
-            downstream.receive(subscription: self)
-        }
+extension Publishers.Print.Inner {
+    typealias Input = Downstream.Input
 
-        func receive(_ input: Input) -> Subscribers.Demand {
-            log("\(prefix)receive value: (\(input))")
-            let demand = downstream.receive(input)
+    typealias Failure = Downstream.Failure
 
-            if let max = demand.max {
-                log("\(prefix)request max: (\(max)) (synchronous)")
-            } else {
-                log("\(prefix)request unlimited (synchronous)")
-            }
-
-            return demand
-        }
-
-        func receive(completion: Subscribers.Completion<Failure>) {
-            switch completion {
-            case .finished:
-                log("\(prefix)receive finished")
-
-            case .failure(let error):
-                log("\(prefix)receive error: (\(error))")
-            }
-            unsafe lock.lock()
-            status = .terminal
-            unsafe lock.unlock()
-            downstream.receive(completion: completion)
-        }
-
-        func request(_ demand: Subscribers.Demand) {
-            if let max = demand.max {
-                log("\(prefix)request max: (\(max))")
-            } else {
-                log("\(prefix)request unlimited")
-            }
-            unsafe lock.lock()
-            guard case .subscribed(let subscription) = status else {
-                unsafe lock.unlock()
-                return
-            }
-            unsafe lock.unlock()
-            subscription.request(demand)
-        }
-
-        func cancel() {
-            log("\(prefix)receive cancel")
-            unsafe lock.lock()
-            guard case .subscribed(let subscription) = status else {
-                unsafe lock.unlock()
-                return
-            }
-            status = .terminal
+    func receive(subscription: any Subscription) {
+        log("\(prefix)receive subscription: (\(subscription))")
+        unsafe lock.lock()
+        guard case .awaitingSubscription = status else {
             unsafe lock.unlock()
             subscription.cancel()
+            return
+        }
+        status = .subscribed(subscription)
+        unsafe lock.unlock()
+        downstream.receive(subscription: self)
+    }
+
+    func receive(_ input: Input) -> Subscribers.Demand {
+        log("\(prefix)receive value: (\(input))")
+        let demand = downstream.receive(input)
+
+        if let max = demand.max {
+            log("\(prefix)request max: (\(max)) (synchronous)")
+        } else {
+            log("\(prefix)request unlimited (synchronous)")
         }
 
-        var description: String { return "Print" }
+        return demand
+    }
 
-        var customMirror: Mirror { return Mirror(self, children: EmptyCollection()) }
+    func receive(completion: Subscribers.Completion<Failure>) {
+        switch completion {
+        case .finished:
+            log("\(prefix)receive finished")
 
-        var playgroundDescription: Any { return description }
-
-        private func log(_ text: String) {
-            if var stream {
-                Swift.print(text, to: &stream)
-            } else {
-                Swift.print(text)
-            }
+        case .failure(let error):
+            log("\(prefix)receive error: (\(error))")
         }
+        unsafe lock.lock()
+        status = .terminal
+        unsafe lock.unlock()
+        downstream.receive(completion: completion)
+    }
+
+    func request(_ demand: Subscribers.Demand) {
+        if let max = demand.max {
+            log("\(prefix)request max: (\(max))")
+        } else {
+            log("\(prefix)request unlimited")
+        }
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = status else {
+            unsafe lock.unlock()
+            return
+        }
+        unsafe lock.unlock()
+        subscription.request(demand)
+    }
+
+    func cancel() {
+        log("\(prefix)receive cancel")
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = status else {
+            unsafe lock.unlock()
+            return
+        }
+        status = .terminal
+        unsafe lock.unlock()
+        subscription.cancel()
+    }
+
+    var description: String { return "Print" }
+
+    var customMirror: Mirror { return Mirror(self, children: EmptyCollection()) }
+
+    var playgroundDescription: Any { return description }
+
+    private func log(_ text: String) {
+        if var stream {
+            Swift.print(text, to: &stream)
+        } else {
+            Swift.print(text)
+        }
+    }
+}
+
+extension Publishers.Print.Inner {
+    fileprivate struct PrintTarget: TextOutputStream {
+        var stream: any TextOutputStream
+    }
+}
+
+extension Publishers.Print.Inner.PrintTarget {
+    fileprivate mutating func write(_ string: String) {
+        stream.write(string)
     }
 }

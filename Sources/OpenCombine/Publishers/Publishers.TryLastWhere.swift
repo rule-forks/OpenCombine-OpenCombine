@@ -1,11 +1,6 @@
 extension Publishers {
 
     public struct TryLastWhere<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Swift.Error
-
         public let upstream: Upstream
 
         public let predicate: (Upstream.Output) throws -> Bool
@@ -14,16 +9,22 @@ extension Publishers {
             self.upstream = upstream
             self.predicate = predicate
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Failure == any Swift.Error, Output == Downstream.Input {
-            upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
-        }
     }
 }
 
 extension Publishers.TryLastWhere {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Swift.Error
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Failure == any Swift.Error, Output == Downstream.Input {
+        upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
+    }
+}
+
+extension Publishers.TryLastWhere {
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<
         Downstream,
         Upstream.Output,
         Upstream.Output,

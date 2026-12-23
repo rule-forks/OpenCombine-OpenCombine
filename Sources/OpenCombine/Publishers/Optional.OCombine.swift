@@ -1,42 +1,17 @@
 extension Optional {
 
     public struct OCombine {
-
         fileprivate let optional: Optional
 
         fileprivate init(_ optional: Optional) {
             self.optional = optional
         }
 
-        public var publisher: Publisher {
-            return Publisher(optional)
-        }
-
         public struct Publisher: OpenCombine.Publisher {
-
-            public typealias Output = Wrapped
-
-            public typealias Failure = Never
-
             public let output: Wrapped?
 
             public init(_ output: Output?) {
                 self.output = output
-            }
-
-            public func receive<Downstream: Subscriber>(subscriber: Downstream)
-            where Output == Downstream.Input, Failure == Downstream.Failure {
-                if let output {
-                    subscriber.receive(
-                        subscription: Inner(
-                            value: output,
-                            downstream: subscriber
-                        )
-                    )
-                } else {
-                    subscriber.receive(subscription: Subscriptions.empty)
-                    subscriber.receive(completion: .finished)
-                }
             }
         }
     }
@@ -55,12 +30,38 @@ extension Optional {
 }
 
 extension Optional.OCombine {
-    private final class Inner<Downstream: Subscriber>: Subscription,
+    public var publisher: Publisher {
+        return Publisher(optional)
+    }
+}
+
+extension Optional.OCombine.Publisher {
+    public typealias Output = Wrapped
+
+    public typealias Failure = Never
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Output == Downstream.Input, Failure == Downstream.Failure {
+        if let output {
+            subscriber.receive(
+                subscription: Optional.OCombine.Inner(
+                    value: output,
+                    downstream: subscriber
+                )
+            )
+        } else {
+            subscriber.receive(subscription: Subscriptions.empty)
+            subscriber.receive(completion: .finished)
+        }
+    }
+}
+
+extension Optional.OCombine {
+    fileprivate final class Inner<Downstream: Subscriber>: Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Wrapped {
-
         private var downstream: Downstream?
         private let output: Wrapped
 
@@ -68,26 +69,28 @@ extension Optional.OCombine {
             self.output = value
             self.downstream = downstream
         }
-
-        func request(_ demand: Subscribers.Demand) {
-            demand.assertNonZero()
-            guard let downstream = self.downstream.take() else { return }
-            _ = downstream.receive(output)
-            downstream.receive(completion: .finished)
-        }
-
-        func cancel() {
-            downstream = nil
-        }
-
-        var description: String { return "Optional" }
-
-        var customMirror: Mirror {
-            return Mirror(self, unlabeledChildren: CollectionOfOne(output))
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension Optional.OCombine.Inner {
+    func request(_ demand: Subscribers.Demand) {
+        demand.assertNonZero()
+        guard let downstream = self.downstream.take() else { return }
+        _ = downstream.receive(output)
+        downstream.receive(completion: .finished)
+    }
+
+    func cancel() {
+        downstream = nil
+    }
+
+    var description: String { return "Optional" }
+
+    var customMirror: Mirror {
+        return Mirror(self, unlabeledChildren: CollectionOfOne(output))
+    }
+
+    var playgroundDescription: Any { return description }
 }
 
 extension Optional.OCombine.Publisher: Equatable where Wrapped: Equatable {}

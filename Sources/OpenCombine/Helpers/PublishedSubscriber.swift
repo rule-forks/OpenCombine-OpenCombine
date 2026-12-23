@@ -2,7 +2,7 @@ internal struct PublishedSubscriber<Value>: Subscriber {
 
     internal let combineIdentifier = CombineIdentifier()
 
-    private weak var subject: PublishedSubject<Value>?
+    weak var subject: PublishedSubject<Value>?
 
     internal init(_ subject: PublishedSubject<Value>) {
         self.subject = subject

@@ -12,50 +12,7 @@
     @available(swift, introduced: 5.1)
     @propertyWrapper
     public struct Published<Value> {
-
-        public struct Publisher: OpenCombine.Publisher {
-
-            public typealias Output = Value
-
-            public typealias Failure = Never
-
-            fileprivate let subject: PublishedSubject<Value>
-
-            public func receive<Downstream: Subscriber>(subscriber: Downstream)
-            where Downstream.Input == Value, Downstream.Failure == Never {
-                subject.subscribe(subscriber)
-            }
-
-            fileprivate init(_ output: Output) {
-                subject = .init(output)
-            }
-        }
-
-        private enum Storage {
-            case value(Value)
-            case publisher(Publisher)
-        }
         private let box: Ownership.Mutable<Storage>
-
-        private var storage: Storage {
-            get { box.value }
-            nonmutating set { box.value = newValue }
-        }
-
-        internal var objectWillChange: ObservableObjectPublisher? {
-            get {
-                switch storage {
-                case .value:
-                    return nil
-
-                case .publisher(let publisher):
-                    return publisher.subject.objectWillChange
-                }
-            }
-            nonmutating set {
-                getPublisher().subject.objectWillChange = newValue
-            }
-        }
 
         public init(initialValue: Value) {
             self.init(wrappedValue: initialValue)
@@ -77,18 +34,6 @@
                 case .publisher:
                     break
                 }
-            }
-        }
-
-        internal func getPublisher() -> Publisher {
-            switch storage {
-            case .value(let value):
-                let publisher = Publisher(value)
-                storage = .publisher(publisher)
-                return publisher
-
-            case .publisher(let publisher):
-                return publisher
             }
         }
         // swiftlint:disable let_var_whitespace
@@ -128,6 +73,49 @@
                     publisher.subject.value = newValue
                 }
             }
+        }
+    }
+
+    @available(swift, introduced: 5.1)
+    extension Published {
+        private var storage: Storage {
+            get { box.value }
+            nonmutating set { box.value = newValue }
+        }
+
+        internal var objectWillChange: ObservableObjectPublisher? {
+            get {
+                switch storage {
+                case .value:
+                    return nil
+
+                case .publisher(let publisher):
+                    return publisher.subject.objectWillChange
+                }
+            }
+            nonmutating set {
+                getPublisher().subject.objectWillChange = newValue
+            }
+        }
+
+        internal func getPublisher() -> Publisher {
+            switch storage {
+            case .value(let value):
+                let publisher = Publisher(value)
+                storage = .publisher(publisher)
+                return publisher
+
+            case .publisher(let publisher):
+                return publisher
+            }
+        }
+    }
+
+    @available(swift, introduced: 5.1)
+    extension Published {
+        private enum Storage {
+            case value(Value)
+            case publisher(Publisher)
         }
     }
 #else
