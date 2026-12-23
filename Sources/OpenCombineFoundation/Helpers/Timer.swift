@@ -27,6 +27,7 @@ internal struct Timer {
                 { block(Timer(underlyingTimer: $0)) }
             )
         #else
+            // SAFETY: only the one run loop that the timer is added to calls it; this initializer never does.
             nonisolated(unsafe) let block = block
             underlyingTimer = UnderlyingTimer(
                 fire: date,
@@ -82,6 +83,7 @@ extension RunLoop {
         #if canImport(Darwin)
             CFRunLoopPerformBlock(getCFRunLoop(), CFRunLoopMode.defaultMode.rawValue, block)
         #else
+            // SAFETY: handed to the run loop, which runs it once; this function never calls it.
             nonisolated(unsafe) let block = block
             perform { unsafe block() }
         #endif
