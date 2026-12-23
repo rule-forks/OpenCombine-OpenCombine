@@ -51,13 +51,6 @@ let package = Package(
                 ),
                 .product(name: "Ownership", package: "ownership"),
             ],
-            exclude: [
-                "RootProtocols.swift.gyb",
-                "Concurrency/Publisher+Concurrency.swift.gyb",
-                "Publishers/Publishers.Encode.swift.gyb",
-                "Publishers/Publishers.MapKeyPath.swift.gyb",
-                "Publishers/Publishers.Catch.swift.gyb",
-            ],
             swiftSettings: [.define("WASI", .when(platforms: [.wasi]))]
         ),
         .target(

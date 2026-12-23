@@ -7,10 +7,3 @@ public protocol TopLevelDecoder {
         from: Input
     ) throws -> DecodablyType
 }
-
-public protocol TopLevelEncoder {
-
-    associatedtype Output
-
-    func encode<EncodableType: Encodable>(_ value: EncodableType) throws -> Output
-}

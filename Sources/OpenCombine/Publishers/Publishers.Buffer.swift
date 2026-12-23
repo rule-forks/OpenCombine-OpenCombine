@@ -2,39 +2,7 @@
     import COpenCombineHelpers
 #endif
 
-extension Publisher {
-
-    public func buffer(
-        size: Int,
-        prefetch: Publishers.PrefetchStrategy,
-        whenFull: Publishers.BufferingStrategy<Failure>
-    ) -> Publishers.Buffer<Self> {
-        return .init(
-            upstream: self,
-            size: size,
-            prefetch: prefetch,
-            whenFull: whenFull
-        )
-    }
-}
-
 extension Publishers {
-
-    public enum PrefetchStrategy {
-
-        case keepFull
-
-        case byRequest
-    }
-
-    public enum BufferingStrategy<Failure: Swift.Error> {
-
-        case dropNewest
-
-        case dropOldest
-
-        case customError(() -> Failure)
-    }
 
     public struct Buffer<Upstream: Publisher>: Publisher {
 
@@ -74,10 +42,6 @@ extension Publishers {
         }
     }
 }
-
-extension Publishers.PrefetchStrategy: Equatable {}
-
-extension Publishers.PrefetchStrategy: Hashable {}
 
 extension Publishers.Buffer {
     @safe
