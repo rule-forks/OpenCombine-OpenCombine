@@ -90,7 +90,8 @@ extension Notification {
     fileprivate final class Subscription<Downstream: Subscriber>: OpenCombine.Subscription,
         CustomStringConvertible,
         CustomReflectable,
-        CustomPlaygroundDisplayConvertible
+        CustomPlaygroundDisplayConvertible,
+        @unchecked Sendable
     where Downstream.Input == Notification, Downstream.Failure == Never {
         private let lock = unsafe UnfairLock.allocate()
 
@@ -115,10 +116,11 @@ extension Notification {
             self.center = center
             self.name = name
             self.object = object
+            nonisolated(unsafe) let downstream = downstream
             self.observation =
                 center
                 .addObserver(forName: name, object: object, queue: nil) { [weak self] in
-                    self?.didReceiveNotification($0, downstream: downstream)
+                    unsafe self?.didReceiveNotification($0, downstream: downstream)
                 }
         }
 

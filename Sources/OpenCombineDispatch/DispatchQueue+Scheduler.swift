@@ -225,11 +225,12 @@ extension DispatchQueue {
             _ action: @escaping () -> Void
         ) {
             let options = options ?? .init()
+            nonisolated(unsafe) let action = action
             queue.async(
                 group: options.group,
                 qos: options.qos,
                 flags: options.flags,
-                execute: action
+                execute: { unsafe action() }
             )
         }
 
@@ -240,11 +241,12 @@ extension DispatchQueue {
             _ action: @escaping () -> Void
         ) {
             let options = options ?? .init()
+            nonisolated(unsafe) let action = action
             queue.asyncAfter(
                 deadline: date.dispatchTime,
                 qos: options.qos,
                 flags: options.flags,
-                execute: action
+                execute: { unsafe action() }
             )
         }
 
@@ -256,11 +258,12 @@ extension DispatchQueue {
             _ action: @escaping () -> Void
         ) -> any Cancellable {
             let options = options ?? .init()
+            nonisolated(unsafe) let action = action
             let timer = DispatchSource.makeTimerSource(queue: queue)
             timer.setEventHandler(
                 qos: options.qos,
                 flags: options.flags,
-                handler: action
+                handler: { unsafe action() }
             )
             timer.schedule(
                 deadline: date.dispatchTime,

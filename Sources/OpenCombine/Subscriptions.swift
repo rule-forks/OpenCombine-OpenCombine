@@ -2,11 +2,12 @@ public enum Subscriptions {}
 
 extension Subscriptions {
 
-    public static let empty: any Subscription = _EmptySubscription.singleton
+    public static var empty: any Subscription { _EmptySubscription.singleton }
 }
 
 extension Subscriptions {
     private struct _EmptySubscription: Subscription,
+        Sendable,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
