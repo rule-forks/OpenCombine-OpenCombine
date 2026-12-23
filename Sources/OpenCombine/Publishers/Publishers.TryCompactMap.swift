@@ -47,7 +47,7 @@ extension Publishers.TryCompactMap {
         override func receive(
             newValue: Upstream.Output
         ) -> PartialCompletion<Output?, any Swift.Error> {
-            do {
+            do throws(any Swift.Error) {
                 return try .continue(filter(newValue))
             } catch {
                 return .failure(error)

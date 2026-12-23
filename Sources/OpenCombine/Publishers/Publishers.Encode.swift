@@ -96,7 +96,7 @@ extension Publishers.Encode {
                 return .none
             }
             unsafe lock.unlock()
-            do {
+            do throws(any Swift.Error) {
                 return try downstream.receive(encode(input))
             } catch {
                 unsafe lock.lock()

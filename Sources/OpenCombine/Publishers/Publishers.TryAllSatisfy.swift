@@ -44,7 +44,7 @@ extension Publishers.TryAllSatisfy {
         override func receive(
             newValue: Upstream.Output
         ) -> PartialCompletion<Void, Downstream.Failure> {
-            do {
+            do throws(any Swift.Error) {
                 if try !reduce(newValue) {
                     result = false
                     return .finished

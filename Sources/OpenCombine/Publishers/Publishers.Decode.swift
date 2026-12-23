@@ -77,7 +77,7 @@ extension Publishers.Decode {
                 return .none
             }
             unsafe lock.unlock()
-            do {
+            do throws(any Swift.Error) {
                 return try downstream.receive(decode(input))
             } catch {
                 unsafe lock.lock()

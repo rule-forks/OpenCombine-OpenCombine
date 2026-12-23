@@ -91,7 +91,7 @@ extension Publishers.TryMap {
         }
 
         func receive(_ input: Input) -> Subscribers.Demand {
-            do {
+            do throws(any Swift.Error) {
                 return try downstream.receive(map(input))
             } catch {
                 unsafe lock.lock()

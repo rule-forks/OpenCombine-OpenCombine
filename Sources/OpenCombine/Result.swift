@@ -5,7 +5,7 @@ extension Result {
     ) -> Result<NewSuccess, any Swift.Error> {
         switch self {
         case .success(let success):
-            do {
+            do throws(any Swift.Error) {
                 return try .success(transform(success))
             } catch {
                 return .failure(error)

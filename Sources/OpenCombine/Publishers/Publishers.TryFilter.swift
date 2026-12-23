@@ -55,7 +55,7 @@ extension Publishers.TryFilter {
         override func receive(
             newValue: Upstream.Output
         ) -> PartialCompletion<Upstream.Output?, any Swift.Error> {
-            do {
+            do throws(any Swift.Error) {
                 return try filter(newValue) ? .continue(newValue) : .continue(nil)
             } catch {
                 return .failure(error)

@@ -41,7 +41,7 @@ extension Publishers.TryFirstWhere {
         override func receive(
             newValue: Output
         ) -> PartialCompletion<Void, any Swift.Error> {
-            do {
+            do throws(any Swift.Error) {
                 guard try reduce(newValue) else {
                     return .continue
                 }

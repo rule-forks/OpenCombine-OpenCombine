@@ -41,7 +41,7 @@ extension Publishers.TryPrefixWhile {
         override func receive(
             newValue: Input
         ) -> PartialCompletion<Upstream.Output?, Downstream.Failure> {
-            do {
+            do throws(any Swift.Error) {
                 return try filter(newValue) ? .continue(newValue) : .finished
             } catch {
                 return .failure(error)

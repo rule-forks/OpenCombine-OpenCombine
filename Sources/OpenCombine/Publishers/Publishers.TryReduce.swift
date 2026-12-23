@@ -44,7 +44,7 @@ extension Publishers.TryReduce {
         override func receive(
             newValue: Upstream.Output
         ) -> PartialCompletion<Void, Downstream.Failure> {
-            do {
+            do throws(any Swift.Error) {
                 guard let partial = result else {
                     preconditionFailure("TryReduce has no initial result")
                 }

@@ -42,7 +42,7 @@ extension Publishers.TryRemoveDuplicates {
             let last = self.last
             self.last = newValue
             return last.map {
-                do {
+                do throws(any Swift.Error) {
                     return try filter($0, newValue)
                         ? .continue(nil)
                         : .continue(newValue)

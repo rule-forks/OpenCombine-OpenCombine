@@ -90,7 +90,7 @@ extension Publishers.TryScan {
         }
 
         func receive(_ input: Input) -> Subscribers.Demand {
-            do {
+            do throws(any Swift.Error) {
                 result = try nextPartialResult(result, input)
                 return downstream.receive(result)
             } catch {

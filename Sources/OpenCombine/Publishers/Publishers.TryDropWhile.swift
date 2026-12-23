@@ -87,7 +87,7 @@ extension Publishers.TryDropWhile {
             unsafe lock.unlock()
 
             if dropping {
-                do {
+                do throws(any Swift.Error) {
                     if try shouldDrop(input) {
                         return .max(1)
                     } else {
