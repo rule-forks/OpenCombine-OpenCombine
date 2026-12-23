@@ -8,31 +8,32 @@ extension Publisher {
 extension Publishers {
 
     public struct Collect<Upstream: Publisher>: Publisher {
-
-        public typealias Output = [Upstream.Output]
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public init(upstream: Upstream) {
             self.upstream = upstream
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where
-            Upstream.Failure == Downstream.Failure,
-            Downstream.Input == [Upstream.Output]
-        {
-            upstream.subscribe(Inner(downstream: subscriber))
-        }
+extension Publishers.Collect {
+    public typealias Output = [Upstream.Output]
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where
+        Upstream.Failure == Downstream.Failure,
+        Downstream.Input == [Upstream.Output]
+    {
+        upstream.subscribe(Inner(downstream: subscriber))
     }
 }
 
 extension Publishers.Collect: Equatable where Upstream: Equatable {}
 
 extension Publishers.Collect {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<
         Downstream,
         Upstream.Output,
         [Upstream.Output],

@@ -1,21 +1,13 @@
 extension Result {
 
     public struct OCombine {
-
         fileprivate let result: Result
 
         fileprivate init(_ result: Result) {
             self.result = result
         }
 
-        public var publisher: Publisher {
-            return Publisher(result)
-        }
-
         public struct Publisher: OpenCombine.Publisher {
-
-            public typealias Output = Success
-
             public let result: Result
 
             public init(_ result: Result) {
@@ -28,23 +20,6 @@ extension Result {
 
             public init(_ failure: Failure) {
                 self.init(.failure(failure))
-            }
-
-            public func receive<Downstream: Subscriber>(subscriber: Downstream)
-            where Downstream.Input == Success, Downstream.Failure == Failure {
-                switch result {
-                case .success(let value):
-                    subscriber.receive(
-                        subscription: Inner(
-                            value: value,
-                            downstream: subscriber
-                        )
-                    )
-
-                case .failure(let failure):
-                    subscriber.receive(subscription: Subscriptions.empty)
-                    subscriber.receive(completion: .failure(failure))
-                }
             }
         }
     }
@@ -63,12 +38,38 @@ extension Result {
 }
 
 extension Result.OCombine {
-    private final class Inner<Downstream: Subscriber>: Subscription,
+    public var publisher: Publisher {
+        return Publisher(result)
+    }
+}
+
+extension Result.OCombine.Publisher {
+    public typealias Output = Success
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Input == Success, Downstream.Failure == Failure {
+        switch result {
+        case .success(let value):
+            subscriber.receive(
+                subscription: Result.OCombine.Inner(
+                    value: value,
+                    downstream: subscriber
+                )
+            )
+
+        case .failure(let failure):
+            subscriber.receive(subscription: Subscriptions.empty)
+            subscriber.receive(completion: .failure(failure))
+        }
+    }
+}
+
+extension Result.OCombine {
+    fileprivate final class Inner<Downstream: Subscriber>: Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Success, Downstream.Failure == Failure {
-
         private var downstream: Downstream?
         private let output: Success
 
@@ -76,26 +77,28 @@ extension Result.OCombine {
             self.output = value
             self.downstream = downstream
         }
-
-        func request(_ demand: Subscribers.Demand) {
-            demand.assertNonZero()
-            guard let downstream = self.downstream.take() else { return }
-            _ = downstream.receive(output)
-            downstream.receive(completion: .finished)
-        }
-
-        func cancel() {
-            downstream = nil
-        }
-
-        var description: String { return "Once" }
-
-        var customMirror: Mirror {
-            return Mirror(self, unlabeledChildren: CollectionOfOne(output))
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension Result.OCombine.Inner {
+    func request(_ demand: Subscribers.Demand) {
+        demand.assertNonZero()
+        guard let downstream = self.downstream.take() else { return }
+        _ = downstream.receive(output)
+        downstream.receive(completion: .finished)
+    }
+
+    func cancel() {
+        downstream = nil
+    }
+
+    var description: String { return "Once" }
+
+    var customMirror: Mirror {
+        return Mirror(self, unlabeledChildren: CollectionOfOne(output))
+    }
+
+    var playgroundDescription: Any { return description }
 }
 
 extension Result.OCombine.Publisher: Equatable

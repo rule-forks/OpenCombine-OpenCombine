@@ -1,11 +1,6 @@
 extension Publishers {
 
     public struct TryFirstWhere<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Swift.Error
-
         public let upstream: Upstream
 
         public let predicate: (Output) throws -> Bool
@@ -14,16 +9,22 @@ extension Publishers {
             self.upstream = upstream
             self.predicate = predicate
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where any Failure == Downstream.Failure, Output == Downstream.Input {
-            upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
-        }
     }
 }
 
 extension Publishers.TryFirstWhere {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Swift.Error
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where any Failure == Downstream.Failure, Output == Downstream.Input {
+        upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
+    }
+}
+
+extension Publishers.TryFirstWhere {
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<
         Downstream,
         Output,
         Output,

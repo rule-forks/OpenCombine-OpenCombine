@@ -11,7 +11,6 @@ extension Subscribers {
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     {
-
         public var receiveValue: (Input) -> Void
 
         public var receiveCompletion: (Subscribers.Completion<Failure>) -> Void
@@ -19,14 +18,6 @@ extension Subscribers {
         private var status = SubscriptionStatus.awaitingSubscription
 
         private let lock = unsafe UnfairLock.allocate()
-
-        public var description: String { return "Sink" }
-
-        public var customMirror: Mirror {
-            return Mirror(self, children: EmptyCollection())
-        }
-
-        public var playgroundDescription: Any { return description }
 
         public init(
             receiveCompletion: @escaping (Subscribers.Completion<Failure>) -> Void,
@@ -39,56 +30,66 @@ extension Subscribers {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        public func receive(subscription: any Subscription) {
-            unsafe lock.lock()
-            guard case .awaitingSubscription = status else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            status = .subscribed(subscription)
+extension Subscribers.Sink {
+    public var description: String { return "Sink" }
+
+    public var customMirror: Mirror {
+        return Mirror(self, children: EmptyCollection())
+    }
+
+    public var playgroundDescription: Any { return description }
+
+    public func receive(subscription: any Subscription) {
+        unsafe lock.lock()
+        guard case .awaitingSubscription = status else {
             unsafe lock.unlock()
-            subscription.request(.unlimited)
-        }
-
-        public func receive(_ value: Input) -> Subscribers.Demand {
-            unsafe lock.lock()
-            let receiveValue = self.receiveValue
-            unsafe lock.unlock()
-            receiveValue(value)
-            return .none
-        }
-
-        public func receive(completion: Subscribers.Completion<Failure>) {
-            unsafe lock.lock()
-            status = .terminal
-            let receiveCompletion = self.receiveCompletion
-            self.receiveCompletion = { _ in }
-
-            withExtendedLifetime(receiveValue) {
-                receiveValue = { _ in }
-                unsafe lock.unlock()
-            }
-
-            receiveCompletion(completion)
-        }
-
-        public func cancel() {
-            unsafe lock.lock()
-            guard case .subscribed(let subscription) = status else {
-                unsafe lock.unlock()
-                return
-            }
-            status = .terminal
-
-            withExtendedLifetime((receiveValue, receiveCompletion)) {
-                receiveCompletion = { _ in }
-                receiveValue = { _ in }
-                unsafe lock.unlock()
-            }
             subscription.cancel()
+            return
         }
+        status = .subscribed(subscription)
+        unsafe lock.unlock()
+        subscription.request(.unlimited)
+    }
+
+    public func receive(_ value: Input) -> Subscribers.Demand {
+        unsafe lock.lock()
+        let receiveValue = self.receiveValue
+        unsafe lock.unlock()
+        receiveValue(value)
+        return .none
+    }
+
+    public func receive(completion: Subscribers.Completion<Failure>) {
+        unsafe lock.lock()
+        status = .terminal
+        let receiveCompletion = self.receiveCompletion
+        self.receiveCompletion = { _ in }
+
+        withExtendedLifetime(receiveValue) {
+            receiveValue = { _ in }
+            unsafe lock.unlock()
+        }
+
+        receiveCompletion(completion)
+    }
+
+    public func cancel() {
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = status else {
+            unsafe lock.unlock()
+            return
+        }
+        status = .terminal
+
+        withExtendedLifetime((receiveValue, receiveCompletion)) {
+            receiveCompletion = { _ in }
+            receiveValue = { _ in }
+            unsafe lock.unlock()
+        }
+        subscription.cancel()
     }
 }
 

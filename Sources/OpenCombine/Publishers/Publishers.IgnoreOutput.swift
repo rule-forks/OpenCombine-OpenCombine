@@ -7,34 +7,31 @@ extension Publisher {
 
 extension Publishers {
     public struct IgnoreOutput<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Never
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public init(upstream: Upstream) {
             self.upstream = upstream
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Failure == Upstream.Failure, Downstream.Input == Never {
-            upstream.subscribe(Inner<Downstream>(downstream: subscriber))
-        }
     }
 }
 
 extension Publishers.IgnoreOutput {
-    private struct Inner<Downstream: Subscriber>: Subscriber,
+    public typealias Output = Never
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Failure == Upstream.Failure, Downstream.Input == Never {
+        upstream.subscribe(Inner<Downstream>(downstream: subscriber))
+    }
+}
+
+extension Publishers.IgnoreOutput {
+    fileprivate struct Inner<Downstream: Subscriber>: Subscriber,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Never, Downstream.Failure == Upstream.Failure {
-        typealias Input = Upstream.Output
-
-        typealias Failure = Upstream.Failure
-
         private let downstream: Downstream
 
         let combineIdentifier = CombineIdentifier()
@@ -42,28 +39,34 @@ extension Publishers.IgnoreOutput {
         fileprivate init(downstream: Downstream) {
             self.downstream = downstream
         }
-
-        func receive(subscription: any Subscription) {
-            downstream.receive(subscription: subscription)
-            subscription.request(.unlimited)
-        }
-
-        func receive(_ input: Input) -> Subscribers.Demand {
-            return .none
-        }
-
-        func receive(completion: Subscribers.Completion<Failure>) {
-            downstream.receive(completion: completion)
-        }
-
-        var description: String { return "IgnoreOutput" }
-
-        var customMirror: Mirror {
-            return Mirror(self, children: EmptyCollection())
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension Publishers.IgnoreOutput.Inner {
+    typealias Input = Upstream.Output
+
+    typealias Failure = Upstream.Failure
+
+    func receive(subscription: any Subscription) {
+        downstream.receive(subscription: subscription)
+        subscription.request(.unlimited)
+    }
+
+    func receive(_ input: Input) -> Subscribers.Demand {
+        return .none
+    }
+
+    func receive(completion: Subscribers.Completion<Failure>) {
+        downstream.receive(completion: completion)
+    }
+
+    var description: String { return "IgnoreOutput" }
+
+    var customMirror: Mirror {
+        return Mirror(self, children: EmptyCollection())
+    }
+
+    var playgroundDescription: Any { return description }
 }
 
 extension Publishers.IgnoreOutput: Equatable where Upstream: Equatable {}

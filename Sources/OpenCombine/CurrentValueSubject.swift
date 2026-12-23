@@ -32,12 +32,11 @@ public final class CurrentValueSubject<Output, Failure: Swift.Error>: Subject {
 extension CurrentValueSubject {
 
     @safe
-    private final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
+    fileprivate final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output, Downstream.Failure == Failure {
-
         fileprivate var parent: CurrentValueSubject?
 
         fileprivate var downstream: Downstream?
@@ -134,23 +133,25 @@ extension CurrentValueSubject {
             unsafe lock.unlock()
             parent?.disassociate(self)
         }
-
-        var description: String { return "CurrentValueSubject" }
-
-        var customMirror: Mirror {
-            unsafe lock.lock()
-            defer { unsafe lock.unlock() }
-            let children: [Mirror.Child] = [
-                ("parent", parent as Any),
-                ("downstream", downstream as Any),
-                ("demand", demand),
-                ("subject", parent as Any),
-            ]
-            return Mirror(self, children: children)
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension CurrentValueSubject.Conduit {
+    fileprivate var description: String { return "CurrentValueSubject" }
+
+    fileprivate var customMirror: Mirror {
+        unsafe lock.lock()
+        defer { unsafe lock.unlock() }
+        let children: [Mirror.Child] = [
+            ("parent", parent as Any),
+            ("downstream", downstream as Any),
+            ("demand", demand),
+            ("subject", parent as Any),
+        ]
+        return Mirror(self, children: children)
+    }
+
+    fileprivate var playgroundDescription: Any { return description }
 }
 
 extension CurrentValueSubject {

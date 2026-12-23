@@ -5,13 +5,6 @@ import Foundation
 #endif
 
 internal struct Timer {
-
-    #if canImport(Darwin)
-        fileprivate typealias UnderlyingTimer = CFRunLoopTimer?
-    #else
-        fileprivate typealias UnderlyingTimer = Foundation.Timer
-    #endif
-
     fileprivate let underlyingTimer: UnderlyingTimer
 
     private init(underlyingTimer: UnderlyingTimer) {
@@ -56,6 +49,14 @@ internal struct Timer {
             block: block
         )
     }
+}
+
+extension Timer {
+    #if canImport(Darwin)
+        fileprivate typealias UnderlyingTimer = CFRunLoopTimer?
+    #else
+        fileprivate typealias UnderlyingTimer = Foundation.Timer
+    #endif
 
     #if canImport(Darwin)
         fileprivate func getCFRunLoopTimer() -> CFRunLoopTimer? {

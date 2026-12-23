@@ -4,7 +4,6 @@ public import OpenCombine
 extension RunLoop {
 
     public struct OCombine: Scheduler {
-
         public let runLoop: RunLoop
 
         public init(_ runLoop: RunLoop) {
@@ -12,21 +11,10 @@ extension RunLoop {
         }
 
         public struct SchedulerTimeType: Strideable, Codable, Hashable {
-
             public var date: Date
 
             public init(_ date: Date) {
                 self.date = date
-            }
-
-            public func distance(to other: SchedulerTimeType) -> Stride {
-                let absoluteSelf = date.timeIntervalSinceReferenceDate
-                let absoluteOther = other.date.timeIntervalSinceReferenceDate
-                return Stride(absoluteSelf.distance(to: absoluteOther))
-            }
-
-            public func advanced(by value: Stride) -> SchedulerTimeType {
-                return SchedulerTimeType(date + value.magnitude)
             }
 
             public struct Stride: SchedulerTimeIntervalConvertible,
@@ -35,16 +23,7 @@ extension RunLoop {
                 ExpressibleByFloatLiteral,
                 Codable
             {
-
-                public typealias FloatLiteralType = TimeInterval
-
-                public typealias IntegerLiteralType = TimeInterval
-
-                public typealias Magnitude = TimeInterval
-
                 public var magnitude: TimeInterval
-
-                public var timeInterval: TimeInterval { return magnitude }
 
                 public init(integerLiteral value: TimeInterval) {
                     self.magnitude = value
@@ -62,109 +41,133 @@ extension RunLoop {
                     guard let value = TimeInterval(exactly: source) else { return nil }
                     magnitude = value
                 }
-
-                public static func < (lhs: Stride, rhs: Stride) -> Bool {
-                    return lhs.magnitude < rhs.magnitude
-                }
-
-                public static func * (lhs: Stride, rhs: Stride) -> Stride {
-                    return Stride(lhs.magnitude * rhs.magnitude)
-                }
-
-                public static func + (lhs: Stride, rhs: Stride) -> Stride {
-                    return Stride(lhs.magnitude + rhs.magnitude)
-                }
-
-                public static func - (lhs: Stride, rhs: Stride) -> Stride {
-                    return Stride(lhs.magnitude - rhs.magnitude)
-                }
-
-                public static func *= (lhs: inout Stride, rhs: Stride) {
-                    lhs.magnitude *= rhs.magnitude
-                }
-
-                public static func += (lhs: inout Stride, rhs: Stride) {
-                    lhs.magnitude += rhs.magnitude
-                }
-
-                public static func -= (lhs: inout Stride, rhs: Stride) {
-                    lhs.magnitude -= rhs.magnitude
-                }
-
-                public static func seconds(_ value: Int) -> Stride {
-                    return Stride(TimeInterval(value))
-                }
-
-                public static func seconds(_ value: Double) -> Stride {
-                    return Stride(TimeInterval(value))
-                }
-
-                public static func milliseconds(_ value: Int) -> Stride {
-                    return Stride(TimeInterval(value) / 1_000)
-                }
-
-                public static func microseconds(_ value: Int) -> Stride {
-                    return Stride(TimeInterval(value) / 1_000_000)
-                }
-
-                public static func nanoseconds(_ value: Int) -> Stride {
-                    return Stride(TimeInterval(value) / 1_000_000_000)
-                }
             }
         }
 
         public struct SchedulerOptions {
         }
-
-        public func schedule(options: SchedulerOptions?, _ action: @escaping () -> Void) {
-            runLoop.performBlockPortably(action)
-        }
-
-        public func schedule(
-            after date: SchedulerTimeType,
-            tolerance: SchedulerTimeType.Stride,
-            options: SchedulerOptions?,
-            _ action: @escaping () -> Void
-        ) {
-            let timer = Timer(
-                fire: date.date,
-                interval: 0,
-                repeats: false,
-                block: { _ in action() }
-            )
-            timer.tolerance = tolerance.timeInterval
-            runLoop.add(timer, forMode: .default)
-        }
-
-        public func schedule(
-            after date: SchedulerTimeType,
-            interval: SchedulerTimeType.Stride,
-            tolerance: SchedulerTimeType.Stride,
-            options: SchedulerOptions?,
-            _ action: @escaping () -> Void
-        ) -> any Cancellable {
-            let timer = Timer(
-                fire: date.date,
-                interval: interval.timeInterval,
-                repeats: true,
-                block: { _ in action() }
-            )
-            timer.tolerance = tolerance.timeInterval
-            runLoop.add(timer, forMode: .default)
-            return AnyCancellable { timer.invalidate() }
-        }
-
-        public var now: SchedulerTimeType {
-            return .init(Date())
-        }
-
-        public var minimumTolerance: SchedulerTimeType.Stride {
-            return .init(0)
-        }
     }
 
     public var ocombine: OCombine {
         return OCombine(self)
+    }
+}
+
+extension RunLoop.OCombine {
+    public func schedule(options: SchedulerOptions?, _ action: @escaping () -> Void) {
+        runLoop.performBlockPortably(action)
+    }
+
+    public func schedule(
+        after date: SchedulerTimeType,
+        tolerance: SchedulerTimeType.Stride,
+        options: SchedulerOptions?,
+        _ action: @escaping () -> Void
+    ) {
+        let timer = Timer(
+            fire: date.date,
+            interval: 0,
+            repeats: false,
+            block: { _ in action() }
+        )
+        timer.tolerance = tolerance.timeInterval
+        runLoop.add(timer, forMode: .default)
+    }
+
+    public func schedule(
+        after date: SchedulerTimeType,
+        interval: SchedulerTimeType.Stride,
+        tolerance: SchedulerTimeType.Stride,
+        options: SchedulerOptions?,
+        _ action: @escaping () -> Void
+    ) -> any Cancellable {
+        let timer = Timer(
+            fire: date.date,
+            interval: interval.timeInterval,
+            repeats: true,
+            block: { _ in action() }
+        )
+        timer.tolerance = tolerance.timeInterval
+        runLoop.add(timer, forMode: .default)
+        return AnyCancellable { timer.invalidate() }
+    }
+
+    public var now: SchedulerTimeType {
+        return .init(Date())
+    }
+
+    public var minimumTolerance: SchedulerTimeType.Stride {
+        return .init(0)
+    }
+}
+
+extension RunLoop.OCombine.SchedulerTimeType {
+    public func distance(to other: RunLoop.OCombine.SchedulerTimeType) -> Stride {
+        let absoluteSelf = date.timeIntervalSinceReferenceDate
+        let absoluteOther = other.date.timeIntervalSinceReferenceDate
+        return Stride(absoluteSelf.distance(to: absoluteOther))
+    }
+
+    public func advanced(by value: Stride) -> RunLoop.OCombine.SchedulerTimeType {
+        return RunLoop.OCombine.SchedulerTimeType(date + value.magnitude)
+    }
+}
+
+extension RunLoop.OCombine.SchedulerTimeType.Stride {
+    public typealias FloatLiteralType = TimeInterval
+
+    public typealias IntegerLiteralType = TimeInterval
+
+    public typealias Magnitude = TimeInterval
+
+    public var timeInterval: TimeInterval { return magnitude }
+
+    public static func < (lhs: RunLoop.OCombine.SchedulerTimeType.Stride, rhs: RunLoop.OCombine.SchedulerTimeType.Stride) -> Bool {
+        return lhs.magnitude < rhs.magnitude
+    }
+
+    public static func * (lhs: RunLoop.OCombine.SchedulerTimeType.Stride, rhs: RunLoop.OCombine.SchedulerTimeType.Stride) -> RunLoop.OCombine.SchedulerTimeType.Stride {
+        return RunLoop.OCombine.SchedulerTimeType.Stride(lhs.magnitude * rhs.magnitude)
+    }
+
+    public static func + (lhs: RunLoop.OCombine.SchedulerTimeType.Stride, rhs: RunLoop.OCombine.SchedulerTimeType.Stride) -> RunLoop.OCombine.SchedulerTimeType.Stride {
+        return RunLoop.OCombine.SchedulerTimeType.Stride(lhs.magnitude + rhs.magnitude)
+    }
+
+    public static func - (lhs: RunLoop.OCombine.SchedulerTimeType.Stride, rhs: RunLoop.OCombine.SchedulerTimeType.Stride) -> RunLoop.OCombine.SchedulerTimeType.Stride {
+        return RunLoop.OCombine.SchedulerTimeType.Stride(lhs.magnitude - rhs.magnitude)
+    }
+
+    public static func *= (lhs: inout RunLoop.OCombine.SchedulerTimeType.Stride, rhs: RunLoop.OCombine.SchedulerTimeType.Stride) {
+        lhs.magnitude *= rhs.magnitude
+    }
+
+    public static func += (lhs: inout RunLoop.OCombine.SchedulerTimeType.Stride, rhs: RunLoop.OCombine.SchedulerTimeType.Stride) {
+        lhs.magnitude += rhs.magnitude
+    }
+
+    public static func -= (lhs: inout RunLoop.OCombine.SchedulerTimeType.Stride, rhs: RunLoop.OCombine.SchedulerTimeType.Stride) {
+        lhs.magnitude -= rhs.magnitude
+    }
+
+    public static func seconds(_ value: Int) -> RunLoop.OCombine.SchedulerTimeType.Stride {
+        return RunLoop.OCombine.SchedulerTimeType.Stride(TimeInterval(value))
+    }
+
+    public static func seconds(_ value: Double) -> RunLoop.OCombine.SchedulerTimeType.Stride {
+        return RunLoop.OCombine.SchedulerTimeType.Stride(TimeInterval(value))
+    }
+
+    public static func milliseconds(_ value: Int) -> RunLoop.OCombine.SchedulerTimeType.Stride {
+        return RunLoop.OCombine.SchedulerTimeType.Stride(TimeInterval(value) / 1_000)
+    }
+
+    public static func microseconds(_ value: Int) -> RunLoop.OCombine.SchedulerTimeType.Stride {
+        return RunLoop.OCombine.SchedulerTimeType.Stride(TimeInterval(value) / 1_000_000)
+    }
+
+    public static func nanoseconds(_ value: Int) -> RunLoop.OCombine.SchedulerTimeType.Stride {
+        return RunLoop.OCombine.SchedulerTimeType.Stride(TimeInterval(value) / 1_000_000_000)
     }
 }
 

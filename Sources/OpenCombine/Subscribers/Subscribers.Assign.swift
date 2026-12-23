@@ -11,8 +11,6 @@ extension Subscribers {
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     {
-        public typealias Failure = Never
-
         private let lock = unsafe UnfairLock.allocate()
 
         public private(set) var object: Root?
@@ -20,19 +18,6 @@ extension Subscribers {
         public let keyPath: ReferenceWritableKeyPath<Root, Input>
 
         private var status = SubscriptionStatus.awaitingSubscription
-
-        public var description: String { return "Assign \(Root.self)." }
-
-        public var customMirror: Mirror {
-            let children: [Mirror.Child] = [
-                ("object", object as Any),
-                ("keyPath", keyPath),
-                ("status", status as Any),
-            ]
-            return Mirror(self, children: children)
-        }
-
-        public var playgroundDescription: Any { return description }
 
         public init(object: Root, keyPath: ReferenceWritableKeyPath<Root, Input>) {
             self.object = object
@@ -42,59 +27,76 @@ extension Subscribers {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        public func receive(subscription: any Subscription) {
-            unsafe lock.lock()
-            guard case .awaitingSubscription = status else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            status = .subscribed(subscription)
+extension Subscribers.Assign {
+    public typealias Failure = Never
+
+    public var description: String { return "Assign \(Root.self)." }
+
+    public var customMirror: Mirror {
+        let children: [Mirror.Child] = [
+            ("object", object as Any),
+            ("keyPath", keyPath),
+            ("status", status as Any),
+        ]
+        return Mirror(self, children: children)
+    }
+
+    public var playgroundDescription: Any { return description }
+
+    public func receive(subscription: any Subscription) {
+        unsafe lock.lock()
+        guard case .awaitingSubscription = status else {
             unsafe lock.unlock()
-            subscription.request(.unlimited)
+            subscription.cancel()
+            return
         }
+        status = .subscribed(subscription)
+        unsafe lock.unlock()
+        subscription.request(.unlimited)
+    }
 
-        public func receive(_ value: Input) -> Subscribers.Demand {
-            unsafe lock.lock()
-            guard case .subscribed = status, let object = self.object else {
-                unsafe lock.unlock()
-                return .none
-            }
+    public func receive(_ value: Input) -> Subscribers.Demand {
+        unsafe lock.lock()
+        guard case .subscribed = status, let object = self.object else {
             unsafe lock.unlock()
-            object[keyPath: keyPath] = value
             return .none
         }
+        unsafe lock.unlock()
+        object[keyPath: keyPath] = value
+        return .none
+    }
 
-        public func receive(completion: Subscribers.Completion<Never>) {
-            unsafe lock.lock()
-            guard case .subscribed = status else {
-                unsafe lock.unlock()
-                return
-            }
-            terminateAndConsumeLock()
+    public func receive(completion: Subscribers.Completion<Never>) {
+        unsafe lock.lock()
+        guard case .subscribed = status else {
+            unsafe lock.unlock()
+            return
         }
+        terminateAndConsumeLock()
+    }
 
-        public func cancel() {
-            unsafe lock.lock()
-            guard case .subscribed(let subscription) = status else {
-                unsafe lock.unlock()
-                return
-            }
-            terminateAndConsumeLock()
-            subscription.cancel()
+    public func cancel() {
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = status else {
+            unsafe lock.unlock()
+            return
         }
+        terminateAndConsumeLock()
+        subscription.cancel()
+    }
 
-        private func terminateAndConsumeLock() {
-            #if DEBUG
-                unsafe lock.assertOwner()
-            #endif
-            status = .terminal
+    private func terminateAndConsumeLock() {
+        #if DEBUG
+            unsafe lock.assertOwner()
+        #endif
+        status = .terminal
 
-            withExtendedLifetime(object) {
-                object = nil
-                unsafe lock.unlock()
-            }
+        withExtendedLifetime(object) {
+            object = nil
+            unsafe lock.unlock()
         }
     }
 }

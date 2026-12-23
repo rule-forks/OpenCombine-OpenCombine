@@ -8,7 +8,6 @@ public import OpenCombine
 extension NotificationCenter {
 
     public struct OCombine {
-
         public let center: NotificationCenter
 
         public init(_ center: NotificationCenter) {
@@ -16,11 +15,6 @@ extension NotificationCenter {
         }
 
         public struct Publisher: OpenCombine.Publisher {
-
-            public typealias Output = Notification
-
-            public typealias Failure = Never
-
             public let center: NotificationCenter
 
             public let name: Notification.Name
@@ -36,30 +30,38 @@ extension NotificationCenter {
                 self.name = name
                 self.object = object
             }
-
-            public func receive<Downstream: Subscriber>(subscriber: Downstream)
-            where Downstream.Failure == Never, Downstream.Input == Notification {
-                let subscription = Notification.Subscription(
-                    center: center,
-                    name: name,
-                    object: object,
-                    downstream: subscriber
-                )
-                subscriber.receive(subscription: subscription)
-            }
-        }
-
-        public func publisher(
-            for name: Notification.Name,
-            object: AnyObject? = nil
-        ) -> Publisher {
-            return .init(center: center, name: name, object: object)
         }
     }
 
     #if !canImport(Combine)
         public typealias Publisher = OCombine.Publisher
     #endif
+}
+
+extension NotificationCenter.OCombine {
+    public func publisher(
+        for name: Notification.Name,
+        object: AnyObject? = nil
+    ) -> Publisher {
+        return .init(center: center, name: name, object: object)
+    }
+}
+
+extension NotificationCenter.OCombine.Publisher {
+    public typealias Output = Notification
+
+    public typealias Failure = Never
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Failure == Never, Downstream.Input == Notification {
+        let subscription = Notification.Subscription(
+            center: center,
+            name: name,
+            object: object,
+            downstream: subscriber
+        )
+        subscriber.receive(subscription: subscription)
+    }
 }
 
 extension NotificationCenter {
@@ -108,7 +110,7 @@ extension Notification {
 
         private var observation: AnyObject?
 
-        fileprivate init(
+        init(
             center: NotificationCenter,
             name: Notification.Name,
             object: AnyObject?,
@@ -129,59 +131,61 @@ extension Notification {
             unsafe lock.deallocate()
             unsafe downstreamLock.deallocate()
         }
-
-        private func didReceiveNotification(
-            _ notification: Notification,
-            downstream: Downstream
-        ) {
-            unsafe lock.lock()
-            guard demand > 0 else {
-                unsafe lock.unlock()
-                return
-            }
-            demand -= 1
-            unsafe lock.unlock()
-            unsafe downstreamLock.lock()
-            let newDemand = downstream.receive(notification)
-            unsafe downstreamLock.unlock()
-            unsafe lock.lock()
-            demand += newDemand
-            unsafe lock.unlock()
-        }
-
-        func request(_ demand: Subscribers.Demand) {
-            unsafe lock.lock()
-            self.demand += demand
-            unsafe lock.unlock()
-        }
-
-        func cancel() {
-            unsafe lock.lock()
-            guard let center = self.center.take(),
-                let observation = self.observation.take()
-            else {
-                unsafe lock.unlock()
-                return
-            }
-            self.object = nil
-            unsafe lock.unlock()
-            center.removeObserver(observation)
-        }
-
-        fileprivate var description: String { return "NotificationCenter Observer" }
-
-        fileprivate var customMirror: Mirror {
-            unsafe lock.lock()
-            defer { unsafe lock.unlock() }
-            let children: [Mirror.Child] = [
-                ("center", center as Any),
-                ("name", name),
-                ("object", object as Any),
-                ("demand", demand),
-            ]
-            return Mirror(self, children: children)
-        }
-
-        fileprivate var playgroundDescription: Any { return description }
     }
+}
+
+extension Notification.Subscription {
+    private func didReceiveNotification(
+        _ notification: Notification,
+        downstream: Downstream
+    ) {
+        unsafe lock.lock()
+        guard demand > 0 else {
+            unsafe lock.unlock()
+            return
+        }
+        demand -= 1
+        unsafe lock.unlock()
+        unsafe downstreamLock.lock()
+        let newDemand = downstream.receive(notification)
+        unsafe downstreamLock.unlock()
+        unsafe lock.lock()
+        demand += newDemand
+        unsafe lock.unlock()
+    }
+
+    fileprivate func request(_ demand: Subscribers.Demand) {
+        unsafe lock.lock()
+        self.demand += demand
+        unsafe lock.unlock()
+    }
+
+    fileprivate func cancel() {
+        unsafe lock.lock()
+        guard let center = self.center.take(),
+            let observation = self.observation.take()
+        else {
+            unsafe lock.unlock()
+            return
+        }
+        self.object = nil
+        unsafe lock.unlock()
+        center.removeObserver(observation)
+    }
+
+    fileprivate var description: String { return "NotificationCenter Observer" }
+
+    fileprivate var customMirror: Mirror {
+        unsafe lock.lock()
+        defer { unsafe lock.unlock() }
+        let children: [Mirror.Child] = [
+            ("center", center as Any),
+            ("name", name),
+            ("object", object as Any),
+            ("demand", demand),
+        ]
+        return Mirror(self, children: children)
+    }
+
+    fileprivate var playgroundDescription: Any { return description }
 }

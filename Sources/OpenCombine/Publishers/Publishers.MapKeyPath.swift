@@ -34,32 +34,29 @@ extension Publisher {
 extension Publishers {
 
     public struct MapKeyPath<Upstream: Publisher, Output>: Publisher {
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let keyPath: KeyPath<Upstream.Output, Output>
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Output == Downstream.Input, Failure == Downstream.Failure {
-            upstream.subscribe(Inner(downstream: subscriber, parent: self))
-        }
     }
 
 }
 
 extension Publishers.MapKeyPath {
+    public typealias Failure = Upstream.Failure
 
-    private struct Inner<Downstream: Subscriber>: Subscriber,
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Output == Downstream.Input, Failure == Downstream.Failure {
+        upstream.subscribe(Inner(downstream: subscriber, parent: self))
+    }
+}
+
+extension Publishers.MapKeyPath {
+
+    fileprivate struct Inner<Downstream: Subscriber>: Subscriber,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output, Downstream.Failure == Upstream.Failure {
-        typealias Input = Upstream.Output
-
-        typealias Failure = Upstream.Failure
-
         private let downstream: Downstream
 
         private let keyPath: KeyPath<Input, Output>
@@ -73,29 +70,35 @@ extension Publishers.MapKeyPath {
             self.downstream = downstream
             self.keyPath = parent.keyPath
         }
-
-        func receive(subscription: any Subscription) {
-            downstream.receive(subscription: subscription)
-        }
-
-        func receive(_ input: Input) -> Subscribers.Demand {
-            let output = (input[keyPath: keyPath])
-            return downstream.receive(output)
-        }
-
-        func receive(completion: Subscribers.Completion<Failure>) {
-            downstream.receive(completion: completion)
-        }
-
-        var description: String { return "ValueForKey" }
-
-        var customMirror: Mirror {
-            let children: [Mirror.Child] = [
-                ("keyPath", keyPath)
-            ]
-            return Mirror(self, children: children)
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension Publishers.MapKeyPath.Inner {
+    typealias Input = Upstream.Output
+
+    typealias Failure = Upstream.Failure
+
+    func receive(subscription: any Subscription) {
+        downstream.receive(subscription: subscription)
+    }
+
+    func receive(_ input: Input) -> Subscribers.Demand {
+        let output = (input[keyPath: keyPath])
+        return downstream.receive(output)
+    }
+
+    func receive(completion: Subscribers.Completion<Failure>) {
+        downstream.receive(completion: completion)
+    }
+
+    var description: String { return "ValueForKey" }
+
+    var customMirror: Mirror {
+        let children: [Mirror.Child] = [
+            ("keyPath", keyPath)
+        ]
+        return Mirror(self, children: children)
+    }
+
+    var playgroundDescription: Any { return description }
 }

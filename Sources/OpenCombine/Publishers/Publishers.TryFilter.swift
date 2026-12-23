@@ -16,11 +16,6 @@ extension Publishers.TryFilter {
 extension Publishers {
 
     public struct TryFilter<Upstream>: Publisher where Upstream: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Swift.Error
-
         public let upstream: Upstream
 
         public let isIncluded: (Upstream.Output) throws -> Bool
@@ -32,36 +27,19 @@ extension Publishers {
             self.upstream = upstream
             self.isIncluded = isIncluded
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where
-            Upstream.Output == Downstream.Input,
-            Downstream.Failure == any Failure
-        {
-            upstream.subscribe(Inner(downstream: subscriber, filter: isIncluded))
-        }
     }
 }
 
 extension Publishers.TryFilter {
-    private final class Inner<Downstream: Subscriber>: FilterProducer<
-        Downstream,
-        Upstream.Output,
-        Upstream.Output,
-        Upstream.Failure,
-        (Upstream.Output) throws -> Bool
-    >
-    where Downstream.Input == Upstream.Output, Downstream.Failure == any Swift.Error {
-        override func receive(
-            newValue: Upstream.Output
-        ) -> PartialCompletion<Upstream.Output?, any Swift.Error> {
-            do throws(any Swift.Error) {
-                return try filter(newValue) ? .continue(newValue) : .continue(nil)
-            } catch {
-                return .failure(error)
-            }
-        }
+    public typealias Output = Upstream.Output
 
-        override var description: String { return "TryFilter" }
+    public typealias Failure = Swift.Error
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where
+        Upstream.Output == Downstream.Input,
+        Downstream.Failure == any Failure
+    {
+        upstream.subscribe(Inner(downstream: subscriber, filter: isIncluded))
     }
 }

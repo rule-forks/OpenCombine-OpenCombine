@@ -1,11 +1,6 @@
 extension Publishers {
 
     public struct FirstWhere<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let predicate: (Output) -> Bool
@@ -14,16 +9,22 @@ extension Publishers {
             self.upstream = upstream
             self.predicate = predicate
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Failure == Downstream.Failure, Output == Downstream.Input {
-            upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
-        }
     }
 }
 
 extension Publishers.FirstWhere {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<Downstream, Output, Output, Failure, (Output) -> Bool>
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Failure == Downstream.Failure, Output == Downstream.Input {
+        upstream.subscribe(Inner(downstream: subscriber, predicate: predicate))
+    }
+}
+
+extension Publishers.FirstWhere {
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<Downstream, Output, Output, Failure, (Output) -> Bool>
     where
         Upstream.Output == Downstream.Input,
         Upstream.Failure == Downstream.Failure

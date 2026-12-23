@@ -24,10 +24,6 @@ extension Publishers {
 
     public struct Contains<Upstream: Publisher>: Publisher
     where Upstream.Output: Equatable {
-        public typealias Output = Bool
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let output: Upstream.Output
@@ -36,17 +32,23 @@ extension Publishers {
             self.upstream = upstream
             self.output = output
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Upstream.Failure == Downstream.Failure, Downstream.Input == Bool {
-            upstream.subscribe(Inner(downstream: subscriber, output: output))
-        }
     }
 
 }
 
 extension Publishers.Contains {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<Downstream, Upstream.Output, Bool, Upstream.Failure, Void>
+    public typealias Output = Bool
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Upstream.Failure == Downstream.Failure, Downstream.Input == Bool {
+        upstream.subscribe(Inner(downstream: subscriber, output: output))
+    }
+}
+
+extension Publishers.Contains {
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<Downstream, Upstream.Output, Bool, Upstream.Failure, Void>
     where Upstream.Failure == Downstream.Failure, Downstream.Input == Bool {
         private let output: Upstream.Output
 

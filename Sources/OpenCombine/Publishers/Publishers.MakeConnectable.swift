@@ -8,24 +8,25 @@ extension Publisher where Failure == Never {
 extension Publishers {
 
     public struct MakeConnectable<Upstream: Publisher>: ConnectablePublisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         private let inner: Multicast<Upstream, PassthroughSubject<Output, Failure>>
 
         public init(upstream: Upstream) {
             inner = upstream.multicast(subject: .init())
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Failure == Failure, Downstream.Input == Output {
-            inner.subscribe(subscriber)
-        }
+extension Publishers.MakeConnectable {
+    public typealias Output = Upstream.Output
 
-        public func connect() -> any Cancellable {
-            return inner.connect()
-        }
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Failure == Failure, Downstream.Input == Output {
+        inner.subscribe(subscriber)
+    }
+
+    public func connect() -> any Cancellable {
+        return inner.connect()
     }
 }

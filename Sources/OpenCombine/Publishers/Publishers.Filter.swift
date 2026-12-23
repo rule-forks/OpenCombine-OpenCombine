@@ -31,11 +31,6 @@ extension Publishers.Filter {
 extension Publishers {
 
     public struct Filter<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let isIncluded: (Upstream.Output) -> Bool
@@ -44,57 +39,19 @@ extension Publishers {
             self.upstream = upstream
             self.isIncluded = isIncluded
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where
-            Upstream.Failure == Downstream.Failure,
-            Upstream.Output == Downstream.Input
-        {
-            upstream.subscribe(Inner(downstream: subscriber, filter: isIncluded))
-        }
     }
 }
 
 extension Publishers.Filter {
-    private struct Inner<Downstream: Subscriber>: Subscriber,
-        CustomStringConvertible,
-        CustomReflectable,
-        CustomPlaygroundDisplayConvertible
-    where Upstream.Output == Downstream.Input, Upstream.Failure == Downstream.Failure {
-        typealias Input = Upstream.Output
-        typealias Failure = Upstream.Failure
+    public typealias Output = Upstream.Output
 
-        private let downstream: Downstream
-        private let filter: (Input) -> Bool
+    public typealias Failure = Upstream.Failure
 
-        let combineIdentifier = CombineIdentifier()
-
-        init(downstream: Downstream, filter: @escaping (Input) -> Bool) {
-            self.downstream = downstream
-            self.filter = filter
-        }
-
-        func receive(subscription: any Subscription) {
-            downstream.receive(subscription: subscription)
-        }
-
-        func receive(_ input: Input) -> Subscribers.Demand {
-            if filter(input) {
-                return downstream.receive(input)
-            }
-            return .max(1)
-        }
-
-        func receive(completion: Subscribers.Completion<Failure>) {
-            downstream.receive(completion: completion)
-        }
-
-        var description: String { return "Filter" }
-
-        var customMirror: Mirror {
-            return Mirror(self, children: EmptyCollection())
-        }
-
-        var playgroundDescription: Any { return description }
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where
+        Upstream.Failure == Downstream.Failure,
+        Upstream.Output == Downstream.Input
+    {
+        upstream.subscribe(Inner(downstream: subscriber, filter: isIncluded))
     }
 }

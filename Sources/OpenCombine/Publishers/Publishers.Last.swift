@@ -20,29 +20,30 @@ extension Publisher {
 extension Publishers {
 
     public struct Last<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public init(upstream: Upstream) {
             self.upstream = upstream
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Failure == Downstream.Failure, Output == Downstream.Input {
-            upstream.subscribe(Inner(downstream: subscriber))
-        }
     }
 
+}
+
+extension Publishers.Last {
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Failure == Downstream.Failure, Output == Downstream.Input {
+        upstream.subscribe(Inner(downstream: subscriber))
+    }
 }
 
 extension Publishers.Last: Equatable where Upstream: Equatable {}
 
 extension Publishers.Last {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<
         Downstream,
         Upstream.Output,
         Upstream.Output,

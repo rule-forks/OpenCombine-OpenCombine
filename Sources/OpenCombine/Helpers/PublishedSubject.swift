@@ -33,12 +33,11 @@ internal final class PublishedSubject<Output>: Subject {
 extension PublishedSubject {
 
     @safe
-    private final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
+    fileprivate final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output, Downstream.Failure == Never {
-
         fileprivate var parent: PublishedSubject?
 
         fileprivate var downstream: Downstream?
@@ -122,23 +121,25 @@ extension PublishedSubject {
             unsafe lock.unlock()
             parent?.disassociate(self)
         }
-
-        var description: String { return "PublishedSubject" }
-
-        var customMirror: Mirror {
-            unsafe lock.lock()
-            defer { unsafe lock.unlock() }
-            let children: [Mirror.Child] = [
-                ("parent", parent as Any),
-                ("downstream", downstream as Any),
-                ("demand", demand),
-                ("subject", parent as Any),
-            ]
-            return Mirror(self, children: children)
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension PublishedSubject.Conduit {
+    fileprivate var description: String { return "PublishedSubject" }
+
+    fileprivate var customMirror: Mirror {
+        unsafe lock.lock()
+        defer { unsafe lock.unlock() }
+        let children: [Mirror.Child] = [
+            ("parent", parent as Any),
+            ("downstream", downstream as Any),
+            ("demand", demand),
+            ("subject", parent as Any),
+        ]
+        return Mirror(self, children: children)
+    }
+
+    fileprivate var playgroundDescription: Any { return description }
 }
 
 extension PublishedSubject {

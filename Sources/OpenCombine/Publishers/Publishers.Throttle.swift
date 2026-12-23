@@ -26,11 +26,6 @@ extension Publishers {
 
     public struct Throttle<Upstream, Context>: Publisher
     where Upstream: Publisher, Context: Scheduler {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let interval: Context.SchedulerTimeType.Stride
@@ -51,39 +46,34 @@ extension Publishers {
             self.scheduler = scheduler
             self.latest = latest
         }
+    }
+}
 
-        public func receive<S>(subscriber: S)
-        where S: Subscriber, Upstream.Failure == S.Failure, Upstream.Output == S.Input {
-            let inner = Inner(
-                interval: interval,
-                scheduler: scheduler,
-                latest: latest,
-                downstream: subscriber
-            )
-            upstream.subscribe(inner)
-        }
+extension Publishers.Throttle {
+    public typealias Output = Upstream.Output
 
+    public typealias Failure = Upstream.Failure
+
+    public func receive<S>(subscriber: S)
+    where S: Subscriber, Upstream.Failure == S.Failure, Upstream.Output == S.Input {
+        let inner = Inner(
+            interval: interval,
+            scheduler: scheduler,
+            latest: latest,
+            downstream: subscriber
+        )
+        upstream.subscribe(inner)
     }
 }
 
 extension Publishers.Throttle {
     @safe
-    private final class Inner<Downstream: Subscriber>: Subscriber,
+    fileprivate final class Inner<Downstream: Subscriber>: Subscriber,
         Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Upstream.Output, Downstream.Failure == Upstream.Failure {
-        typealias Input = Upstream.Output
-        typealias Failure = Upstream.Failure
-
-        private enum State {
-            case awaitingSubscription(Downstream)
-            case subscribed(any Subscription, Downstream)
-            case pendingTerminal(any Subscription, Downstream)
-            case terminal
-        }
-
         private let lock = unsafe UnfairLock.allocate()
         private let interval: Context.SchedulerTimeType.Stride
         private let scheduler: Context
@@ -118,183 +108,198 @@ extension Publishers.Throttle {
             unsafe lock.deallocate()
             unsafe downstreamLock.deallocate()
         }
+    }
+}
 
-        func receive(subscription: any Subscription) {
-            unsafe lock.lock()
-            guard case .awaitingSubscription(let downstream) = state else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            self.lastTime = scheduler.now
+extension Publishers.Throttle.Inner {
+    typealias Input = Upstream.Output
 
-            state = .subscribed(subscription, downstream)
+    typealias Failure = Upstream.Failure
+
+    func receive(subscription: any Subscription) {
+        unsafe lock.lock()
+        guard case .awaitingSubscription(let downstream) = state else {
             unsafe lock.unlock()
-
-            subscription.request(.unlimited)
-
-            unsafe downstreamLock.lock()
-            downstream.receive(subscription: self)
-            unsafe downstreamLock.unlock()
+            subscription.cancel()
+            return
         }
+        self.lastTime = scheduler.now
 
-        func receive(_ input: Input) -> Subscribers.Demand {
-            unsafe lock.lock()
-            guard case .subscribed = state else {
-                unsafe lock.unlock()
-                return .none
-            }
+        state = .subscribed(subscription, downstream)
+        unsafe lock.unlock()
 
-            let lastTime = scheduler.now
-            self.lastTime = lastTime
+        subscription.request(.unlimited)
 
-            guard demand > .none else {
-                unsafe lock.unlock()
-                return .none
-            }
+        unsafe downstreamLock.lock()
+        downstream.receive(subscription: self)
+        unsafe downstreamLock.unlock()
+    }
 
-            let hasScheduledOutput = (pendingInput != nil || pendingCompletion != nil)
-
-            if hasScheduledOutput && latest {
-                pendingInput = input
-                unsafe lock.unlock()
-            } else if !hasScheduledOutput {
-                let minimumEmissionTime =
-                    lastEmissionTime.map { $0.advanced(by: interval) }
-
-                let emissionTime =
-                    minimumEmissionTime.map { Swift.max(lastTime, $0) } ?? lastTime
-
-                demand -= 1
-
-                pendingInput = input
-                unsafe lock.unlock()
-
-                let action: () -> Void = { [weak self] in
-                    self?.scheduledEmission()
-                }
-
-                if emissionTime == lastTime {
-                    scheduler.schedule(action)
-                } else {
-                    scheduler.schedule(after: emissionTime, action)
-                }
-            } else {
-                unsafe lock.unlock()
-            }
-
+    func receive(_ input: Input) -> Subscribers.Demand {
+        unsafe lock.lock()
+        guard case .subscribed = state else {
+            unsafe lock.unlock()
             return .none
         }
 
-        func receive(completion: Subscribers.Completion<Failure>) {
-            unsafe lock.lock()
-            guard case .subscribed(let subscription, let downstream) = state else {
-                unsafe lock.unlock()
-                return
+        let lastTime = scheduler.now
+        self.lastTime = lastTime
+
+        guard demand > .none else {
+            unsafe lock.unlock()
+            return .none
+        }
+
+        let hasScheduledOutput = (pendingInput != nil || pendingCompletion != nil)
+
+        if hasScheduledOutput && latest {
+            pendingInput = input
+            unsafe lock.unlock()
+        } else if !hasScheduledOutput {
+            let minimumEmissionTime =
+                lastEmissionTime.map { $0.advanced(by: interval) }
+
+            let emissionTime =
+                minimumEmissionTime.map { Swift.max(lastTime, $0) } ?? lastTime
+
+            demand -= 1
+
+            pendingInput = input
+            unsafe lock.unlock()
+
+            let action: () -> Void = { [weak self] in
+                self?.scheduledEmission()
             }
-            let lastTime = scheduler.now
-            self.lastTime = lastTime
-            state = .pendingTerminal(subscription, downstream)
 
-            let hasScheduledOutput = (pendingInput != nil || pendingCompletion != nil)
-
-            if hasScheduledOutput && pendingCompletion == nil {
-                pendingCompletion = completion
-                unsafe lock.unlock()
-            } else if !hasScheduledOutput {
-                pendingCompletion = completion
-                unsafe lock.unlock()
-
-                scheduler.schedule { [weak self] in
-                    self?.scheduledEmission()
-                }
+            if emissionTime == lastTime {
+                scheduler.schedule(action)
             } else {
-                unsafe lock.unlock()
+                scheduler.schedule(after: emissionTime, action)
             }
-        }
-
-        private func scheduledEmission() {
-            unsafe lock.lock()
-
-            let downstream: Downstream
-
-            switch state {
-            case .awaitingSubscription, .terminal:
-                unsafe lock.unlock()
-                return
-
-            case .subscribed(_, let foundDownstream),
-                .pendingTerminal(_, let foundDownstream):
-                downstream = foundDownstream
-            }
-
-            if self.pendingInput != nil && self.pendingCompletion == nil {
-                lastEmissionTime = scheduler.now
-            }
-
-            let pendingInput = self.pendingInput.take()
-            let pendingCompletion = self.pendingCompletion.take()
-
-            if pendingCompletion != nil {
-                state = .terminal
-            }
-
-            unsafe lock.unlock()
-
-            unsafe downstreamLock.lock()
-
-            let newDemand: Subscribers.Demand =
-                if let input = pendingInput {
-                    downstream.receive(input)
-                } else {
-                    .none
-                }
-
-            if let completion = pendingCompletion {
-                downstream.receive(completion: completion)
-            }
-            unsafe downstreamLock.unlock()
-
-            guard newDemand > 0 else { return }
-            unsafe self.lock.lock()
-            demand += newDemand
-            unsafe self.lock.unlock()
-        }
-
-        func request(_ demand: Subscribers.Demand) {
-            guard demand > 0 else { return }
-            unsafe lock.lock()
-            guard case .subscribed = state else {
-                unsafe lock.unlock()
-                return
-            }
-            self.demand += demand
+        } else {
             unsafe lock.unlock()
         }
 
-        func cancel() {
-            unsafe lock.lock()
+        return .none
+    }
 
-            let subscription: any Subscription?
-            switch state {
-            case .subscribed(let existingSubscription, _),
-                .pendingTerminal(let existingSubscription, _):
-                subscription = existingSubscription
+    func receive(completion: Subscribers.Completion<Failure>) {
+        unsafe lock.lock()
+        guard case .subscribed(let subscription, let downstream) = state else {
+            unsafe lock.unlock()
+            return
+        }
+        let lastTime = scheduler.now
+        self.lastTime = lastTime
+        state = .pendingTerminal(subscription, downstream)
 
-            case .awaitingSubscription, .terminal:
-                subscription = nil
+        let hasScheduledOutput = (pendingInput != nil || pendingCompletion != nil)
+
+        if hasScheduledOutput && pendingCompletion == nil {
+            pendingCompletion = completion
+            unsafe lock.unlock()
+        } else if !hasScheduledOutput {
+            pendingCompletion = completion
+            unsafe lock.unlock()
+
+            scheduler.schedule { [weak self] in
+                self?.scheduledEmission()
             }
+        } else {
+            unsafe lock.unlock()
+        }
+    }
 
+    private func scheduledEmission() {
+        unsafe lock.lock()
+
+        let downstream: Downstream
+
+        switch state {
+        case .awaitingSubscription, .terminal:
+            unsafe lock.unlock()
+            return
+
+        case .subscribed(_, let foundDownstream),
+            .pendingTerminal(_, let foundDownstream):
+            downstream = foundDownstream
+        }
+
+        if self.pendingInput != nil && self.pendingCompletion == nil {
+            lastEmissionTime = scheduler.now
+        }
+
+        let pendingInput = self.pendingInput.take()
+        let pendingCompletion = self.pendingCompletion.take()
+
+        if pendingCompletion != nil {
             state = .terminal
-            unsafe lock.unlock()
-
-            subscription?.cancel()
         }
 
-        var description: String { return "Throttle" }
+        unsafe lock.unlock()
 
-        var customMirror: Mirror { return Mirror(self, children: EmptyCollection()) }
+        unsafe downstreamLock.lock()
 
-        var playgroundDescription: Any { return description }
+        let newDemand: Subscribers.Demand =
+            if let input = pendingInput {
+                downstream.receive(input)
+            } else {
+                .none
+            }
+
+        if let completion = pendingCompletion {
+            downstream.receive(completion: completion)
+        }
+        unsafe downstreamLock.unlock()
+
+        guard newDemand > 0 else { return }
+        unsafe self.lock.lock()
+        demand += newDemand
+        unsafe self.lock.unlock()
+    }
+
+    func request(_ demand: Subscribers.Demand) {
+        guard demand > 0 else { return }
+        unsafe lock.lock()
+        guard case .subscribed = state else {
+            unsafe lock.unlock()
+            return
+        }
+        self.demand += demand
+        unsafe lock.unlock()
+    }
+
+    func cancel() {
+        unsafe lock.lock()
+
+        let subscription: any Subscription?
+        switch state {
+        case .subscribed(let existingSubscription, _),
+            .pendingTerminal(let existingSubscription, _):
+            subscription = existingSubscription
+
+        case .awaitingSubscription, .terminal:
+            subscription = nil
+        }
+
+        state = .terminal
+        unsafe lock.unlock()
+
+        subscription?.cancel()
+    }
+
+    var description: String { return "Throttle" }
+
+    var customMirror: Mirror { return Mirror(self, children: EmptyCollection()) }
+
+    var playgroundDescription: Any { return description }
+}
+
+extension Publishers.Throttle.Inner {
+    private enum State {
+        case awaitingSubscription(Downstream)
+        case subscribed(any Subscription, Downstream)
+        case pendingTerminal(any Subscription, Downstream)
+        case terminal
     }
 }

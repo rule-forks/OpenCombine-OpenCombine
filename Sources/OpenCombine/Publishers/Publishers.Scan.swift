@@ -30,9 +30,6 @@ extension Publisher {
 extension Publishers {
 
     public struct Scan<Upstream: Publisher, Output>: Publisher {
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public let initialResult: Output
@@ -48,33 +45,32 @@ extension Publishers {
             self.initialResult = initialResult
             self.nextPartialResult = nextPartialResult
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Output == Downstream.Input, Upstream.Failure == Downstream.Failure {
-            upstream.subscribe(
-                Inner(
-                    downstream: subscriber,
-                    initialResult: initialResult,
-                    nextPartialResult: nextPartialResult
-                )
-            )
-        }
     }
 
 }
 
 extension Publishers.Scan {
+    public typealias Failure = Upstream.Failure
 
-    private final class Inner<Downstream: Subscriber>: Subscriber,
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Output == Downstream.Input, Upstream.Failure == Downstream.Failure {
+        upstream.subscribe(
+            Inner(
+                downstream: subscriber,
+                initialResult: initialResult,
+                nextPartialResult: nextPartialResult
+            )
+        )
+    }
+}
+
+extension Publishers.Scan {
+
+    fileprivate final class Inner<Downstream: Subscriber>: Subscriber,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Upstream.Failure == Downstream.Failure {
-
-        typealias Input = Upstream.Output
-
-        typealias Failure = Upstream.Failure
-
         private let downstream: Downstream
 
         private let nextPartialResult: (Downstream.Input, Input) -> Downstream.Input
@@ -90,30 +86,36 @@ extension Publishers.Scan {
             self.result = initialResult
             self.nextPartialResult = nextPartialResult
         }
-
-        func receive(subscription: any Subscription) {
-            downstream.receive(subscription: subscription)
-        }
-
-        func receive(_ input: Input) -> Subscribers.Demand {
-            result = nextPartialResult(result, input)
-            return downstream.receive(result)
-        }
-
-        func receive(completion: Subscribers.Completion<Failure>) {
-            downstream.receive(completion: completion)
-        }
-
-        var description: String { return "Scan" }
-
-        var customMirror: Mirror {
-            let children: [Mirror.Child] = [
-                ("downstream", downstream),
-                ("result", result),
-            ]
-            return Mirror(self, children: children)
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension Publishers.Scan.Inner {
+    typealias Input = Upstream.Output
+
+    typealias Failure = Upstream.Failure
+
+    func receive(subscription: any Subscription) {
+        downstream.receive(subscription: subscription)
+    }
+
+    func receive(_ input: Input) -> Subscribers.Demand {
+        result = nextPartialResult(result, input)
+        return downstream.receive(result)
+    }
+
+    func receive(completion: Subscribers.Completion<Failure>) {
+        downstream.receive(completion: completion)
+    }
+
+    var description: String { return "Scan" }
+
+    var customMirror: Mirror {
+        let children: [Mirror.Child] = [
+            ("downstream", downstream),
+            ("result", result),
+        ]
+        return Mirror(self, children: children)
+    }
+
+    var playgroundDescription: Any { return description }
 }

@@ -6,11 +6,6 @@ extension Publishers {
 
     public struct Zip<UpstreamA: Publisher, UpstreamB: Publisher>: Publisher
     where UpstreamA.Failure == UpstreamB.Failure {
-
-        public typealias Output = (UpstreamA.Output, UpstreamB.Output)
-
-        public typealias Failure = UpstreamA.Failure
-
         public let a: UpstreamA
 
         public let b: UpstreamB
@@ -19,16 +14,22 @@ extension Publishers {
             self.a = a
             self.b = b
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where
-            UpstreamB.Failure == Downstream.Failure,
-            Downstream.Input == (UpstreamA.Output, UpstreamB.Output)
-        {
-            _ = Inner<Downstream>(downstream: subscriber, a, b)
-        }
     }
 
+}
+
+extension Publishers.Zip {
+    public typealias Output = (UpstreamA.Output, UpstreamB.Output)
+
+    public typealias Failure = UpstreamA.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where
+        UpstreamB.Failure == Downstream.Failure,
+        Downstream.Input == (UpstreamA.Output, UpstreamB.Output)
+    {
+        _ = Inner<Downstream>(downstream: subscriber, a, b)
+    }
 }
 
 extension Publisher {
@@ -122,31 +123,5 @@ extension Publisher {
             ),
             transform: transform
         )
-    }
-}
-
-extension Publishers.Zip {
-    private class Inner<Downstream: Subscriber>: ZipInnerBase<Downstream>
-    where
-        Downstream.Failure == Failure,
-        Downstream.Input == (UpstreamA.Output, UpstreamB.Output)
-    {
-        private lazy var aSubscriber = ZipChildSubscriber<UpstreamA, Downstream>(self, 0)
-        private lazy var bSubscriber = ZipChildSubscriber<UpstreamB, Downstream>(self, 1)
-
-        init(downstream: Downstream, _ a: UpstreamA, _ b: UpstreamB) {
-            super.init(downstream: downstream)
-
-            a.subscribe(aSubscriber)
-            b.subscribe(bSubscriber)
-        }
-
-        override internal var upstreamSubscriptions: [any ZipChildSubscription] {
-            return [aSubscriber, bSubscriber]
-        }
-
-        override internal func dequeueValue() -> Downstream.Input {
-            return (aSubscriber.dequeueValue(), bSubscriber.dequeueValue())
-        }
     }
 }

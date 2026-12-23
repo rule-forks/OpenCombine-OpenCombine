@@ -8,31 +8,32 @@ extension Publisher {
 extension Publishers {
 
     public struct Count<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Int
-
-        public typealias Failure = Upstream.Failure
-
         public let upstream: Upstream
 
         public init(upstream: Upstream) {
             self.upstream = upstream
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where
-            Upstream.Failure == Downstream.Failure,
-            Downstream.Input == Output
-        {
-            upstream.subscribe(Inner(downstream: subscriber))
-        }
+extension Publishers.Count {
+    public typealias Output = Int
+
+    public typealias Failure = Upstream.Failure
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where
+        Upstream.Failure == Downstream.Failure,
+        Downstream.Input == Output
+    {
+        upstream.subscribe(Inner(downstream: subscriber))
     }
 }
 
 extension Publishers.Count: Equatable where Upstream: Equatable {}
 
 extension Publishers.Count {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<Downstream, Upstream.Output, Int, Failure, Void>
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<Downstream, Upstream.Output, Int, Failure, Void>
     where
         Downstream.Input == Int,
         Upstream.Failure == Downstream.Failure

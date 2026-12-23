@@ -5,28 +5,29 @@
 extension Publishers {
 
     public struct Sequence<Elements: Swift.Sequence, Failure: Swift.Error>: Publisher {
-
-        public typealias Output = Elements.Element
-
         public let sequence: Elements
 
         public init(sequence: Elements) {
             self.sequence = sequence
         }
+    }
+}
 
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where
-            Failure == Downstream.Failure,
-            Elements.Element == Downstream.Input
-        {
-            let inner = Inner(downstream: subscriber, sequence: sequence)
-            if inner.isExhausted {
-                subscriber.receive(subscription: Subscriptions.empty)
-                subscriber.receive(completion: .finished)
-                inner.cancel()
-            } else {
-                subscriber.receive(subscription: inner)
-            }
+extension Publishers.Sequence {
+    public typealias Output = Elements.Element
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where
+        Failure == Downstream.Failure,
+        Elements.Element == Downstream.Input
+    {
+        let inner = Inner(downstream: subscriber, sequence: sequence)
+        if inner.isExhausted {
+            subscriber.receive(subscription: Subscriptions.empty)
+            subscriber.receive(completion: .finished)
+            inner.cancel()
+        } else {
+            subscriber.receive(subscription: inner)
         }
     }
 }
@@ -34,7 +35,7 @@ extension Publishers {
 extension Publishers.Sequence {
 
     @safe
-    private final class Inner<Downstream: Subscriber>: Subscription,
+    fileprivate final class Inner<Downstream: Subscriber>: Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
@@ -42,10 +43,6 @@ extension Publishers.Sequence {
         Downstream.Input == Elements.Element,
         Downstream.Failure == Failure
     {
-
-        typealias Iterator = Elements.Iterator
-        typealias Element = Elements.Element
-
         private var sequence: Elements?
         private var downstream: Downstream?
         private var iterator: Iterator
@@ -64,67 +61,73 @@ extension Publishers.Sequence {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        fileprivate var isExhausted: Bool {
-            return next == nil
+extension Publishers.Sequence.Inner {
+    typealias Iterator = Elements.Iterator
+
+    typealias Element = Elements.Element
+
+    var isExhausted: Bool {
+        return next == nil
+    }
+
+    var description: String {
+        return sequence.map(String.init(describing:)) ?? "Sequence"
+    }
+
+    var customMirror: Mirror {
+        let children =
+            CollectionOfOne<Mirror.Child>(("sequence", sequence ?? [Element]()))
+        return Mirror(self, children: children)
+    }
+
+    var playgroundDescription: Any { return description }
+
+    func request(_ demand: Subscribers.Demand) {
+        unsafe lock.lock()
+        guard downstream != nil else {
+            unsafe lock.unlock()
+            return
+        }
+        pendingDemand += demand
+        if recursion {
+            unsafe lock.unlock()
+            return
         }
 
-        var description: String {
-            return sequence.map(String.init(describing:)) ?? "Sequence"
-        }
+        while let downstream = self.downstream, pendingDemand > 0 {
+            if let current = self.next {
+                pendingDemand -= 1
 
-        var customMirror: Mirror {
-            let children =
-                CollectionOfOne<Mirror.Child>(("sequence", sequence ?? [Element]()))
-            return Mirror(self, children: children)
-        }
-
-        var playgroundDescription: Any { return description }
-
-        func request(_ demand: Subscribers.Demand) {
-            unsafe lock.lock()
-            guard downstream != nil else {
+                let next = iterator.next()
+                recursion = true
                 unsafe lock.unlock()
+                let additionalDemand = downstream.receive(current)
+                unsafe lock.lock()
+                recursion = false
+                pendingDemand += additionalDemand
+                self.next = next
+            }
+
+            if next == nil {
+                self.downstream = nil
+                self.sequence = nil
+                unsafe lock.unlock()
+                downstream.receive(completion: .finished)
                 return
             }
-            pendingDemand += demand
-            if recursion {
-                unsafe lock.unlock()
-                return
-            }
-
-            while let downstream = self.downstream, pendingDemand > 0 {
-                if let current = self.next {
-                    pendingDemand -= 1
-
-                    let next = iterator.next()
-                    recursion = true
-                    unsafe lock.unlock()
-                    let additionalDemand = downstream.receive(current)
-                    unsafe lock.lock()
-                    recursion = false
-                    pendingDemand += additionalDemand
-                    self.next = next
-                }
-
-                if next == nil {
-                    self.downstream = nil
-                    self.sequence = nil
-                    unsafe lock.unlock()
-                    downstream.receive(completion: .finished)
-                    return
-                }
-            }
-
-            unsafe lock.unlock()
         }
 
-        func cancel() {
-            unsafe lock.lock()
-            downstream = nil
-            sequence = nil
-            unsafe lock.unlock()
-        }
+        unsafe lock.unlock()
+    }
+
+    func cancel() {
+        unsafe lock.lock()
+        downstream = nil
+        sequence = nil
+        unsafe lock.unlock()
     }
 }
 

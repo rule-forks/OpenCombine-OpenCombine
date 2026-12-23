@@ -5,9 +5,6 @@
 extension Publishers {
 
     public struct TryMap<Upstream: Publisher, Output>: Publisher {
-
-        public typealias Failure = Swift.Error
-
         public let upstream: Upstream
 
         public let transform: (Upstream.Output) throws -> Output
@@ -20,6 +17,10 @@ extension Publishers {
             self.transform = transform
         }
     }
+}
+
+extension Publishers.TryMap {
+    public typealias Failure = Swift.Error
 }
 
 extension Publishers.TryMap {
@@ -45,17 +46,12 @@ extension Publishers.TryMap {
 extension Publishers.TryMap {
 
     @safe
-    private final class Inner<Downstream: Subscriber>: Subscriber,
+    fileprivate final class Inner<Downstream: Subscriber>: Subscriber,
         Subscription,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output, Downstream.Failure == any Swift.Error {
-
-        typealias Input = Upstream.Output
-
-        typealias Failure = Upstream.Failure
-
         private let downstream: Downstream
 
         private let map: (Input) throws -> Output
@@ -77,71 +73,77 @@ extension Publishers.TryMap {
         deinit {
             unsafe lock.deallocate()
         }
+    }
+}
 
-        func receive(subscription: any Subscription) {
-            unsafe lock.lock()
-            guard case .awaitingSubscription = status else {
-                unsafe lock.unlock()
-                subscription.cancel()
-                return
-            }
-            status = .subscribed(subscription)
-            unsafe lock.unlock()
-            downstream.receive(subscription: self)
-        }
+extension Publishers.TryMap.Inner {
+    typealias Input = Upstream.Output
 
-        func receive(_ input: Input) -> Subscribers.Demand {
-            do throws(any Swift.Error) {
-                return try downstream.receive(map(input))
-            } catch {
-                unsafe lock.lock()
-                let subscription = status.subscription
-                status = .terminal
-                unsafe lock.unlock()
-                subscription?.cancel()
-                downstream.receive(completion: .failure(error))
-                return .none
-            }
-        }
+    typealias Failure = Upstream.Failure
 
-        func receive(completion: Subscribers.Completion<Failure>) {
-            unsafe lock.lock()
-            guard case .subscribed = status else {
-                unsafe lock.unlock()
-                return
-            }
-            status = .terminal
-            unsafe lock.unlock()
-            downstream.receive(completion: completion.eraseError())
-        }
-
-        func request(_ demand: Subscribers.Demand) {
-            unsafe lock.lock()
-            guard case .subscribed(let subscription) = status else {
-                unsafe lock.unlock()
-                return
-            }
-            unsafe lock.unlock()
-            subscription.request(demand)
-        }
-
-        func cancel() {
-            unsafe lock.lock()
-            guard case .subscribed(let subscription) = status else {
-                unsafe lock.unlock()
-                return
-            }
-            status = .terminal
+    func receive(subscription: any Subscription) {
+        unsafe lock.lock()
+        guard case .awaitingSubscription = status else {
             unsafe lock.unlock()
             subscription.cancel()
+            return
         }
-
-        var description: String { return "TryMap" }
-
-        var customMirror: Mirror {
-            return Mirror(self, children: EmptyCollection())
-        }
-
-        var playgroundDescription: Any { return description }
+        status = .subscribed(subscription)
+        unsafe lock.unlock()
+        downstream.receive(subscription: self)
     }
+
+    func receive(_ input: Input) -> Subscribers.Demand {
+        do throws(any Swift.Error) {
+            return try downstream.receive(map(input))
+        } catch {
+            unsafe lock.lock()
+            let subscription = status.subscription
+            status = .terminal
+            unsafe lock.unlock()
+            subscription?.cancel()
+            downstream.receive(completion: .failure(error))
+            return .none
+        }
+    }
+
+    func receive(completion: Subscribers.Completion<Failure>) {
+        unsafe lock.lock()
+        guard case .subscribed = status else {
+            unsafe lock.unlock()
+            return
+        }
+        status = .terminal
+        unsafe lock.unlock()
+        downstream.receive(completion: completion.eraseError())
+    }
+
+    func request(_ demand: Subscribers.Demand) {
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = status else {
+            unsafe lock.unlock()
+            return
+        }
+        unsafe lock.unlock()
+        subscription.request(demand)
+    }
+
+    func cancel() {
+        unsafe lock.lock()
+        guard case .subscribed(let subscription) = status else {
+            unsafe lock.unlock()
+            return
+        }
+        status = .terminal
+        unsafe lock.unlock()
+        subscription.cancel()
+    }
+
+    var description: String { return "TryMap" }
+
+    var customMirror: Mirror {
+        return Mirror(self, children: EmptyCollection())
+    }
+
+    var playgroundDescription: Any { return description }
 }

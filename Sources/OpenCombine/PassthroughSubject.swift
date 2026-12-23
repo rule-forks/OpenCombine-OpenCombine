@@ -30,12 +30,11 @@ public final class PassthroughSubject<Output, Failure: Swift.Error>: Subject {
 extension PassthroughSubject {
 
     @safe
-    private final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
+    fileprivate final class Conduit<Downstream: Subscriber>: ConduitBase<Output, Failure>,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
     where Downstream.Input == Output, Downstream.Failure == Failure {
-
         fileprivate var parent: PassthroughSubject?
 
         fileprivate var downstream: Downstream?
@@ -113,23 +112,25 @@ extension PassthroughSubject {
             unsafe lock.unlock()
             parent?.disassociate(self)
         }
-
-        var description: String { return "PassthroughSubject" }
-
-        var customMirror: Mirror {
-            unsafe lock.lock()
-            defer { unsafe lock.unlock() }
-            let children: [Mirror.Child] = [
-                ("parent", parent as Any),
-                ("downstream", downstream as Any),
-                ("demand", demand),
-                ("subject", parent as Any),
-            ]
-            return Mirror(self, children: children)
-        }
-
-        var playgroundDescription: Any { return description }
     }
+}
+
+extension PassthroughSubject.Conduit {
+    fileprivate var description: String { return "PassthroughSubject" }
+
+    fileprivate var customMirror: Mirror {
+        unsafe lock.lock()
+        defer { unsafe lock.unlock() }
+        let children: [Mirror.Child] = [
+            ("parent", parent as Any),
+            ("downstream", downstream as Any),
+            ("demand", demand),
+            ("subject", parent as Any),
+        ]
+        return Mirror(self, children: children)
+    }
+
+    fileprivate var playgroundDescription: Any { return description }
 }
 
 extension PassthroughSubject {

@@ -16,30 +16,18 @@
 
     @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
     public struct AsyncThrowingPublisher<Upstream: Publisher>: AsyncSequence {
-
-        public typealias Element = Upstream.Output
-
-        public struct Iterator: AsyncIteratorProtocol {
-
-            public typealias Element = Upstream.Output
-
-            fileprivate let inner: Inner
-
-            @concurrent public mutating func next() async throws -> Element? {
-                return try await withTaskCancellationHandler(
-                    operation: { [inner] in try await inner.next() },
-                    onCancel: { [inner] in inner.cancel() }
-                )
-            }
-        }
-
-        public typealias AsyncIterator = Iterator
-
         private let publisher: Upstream
 
         public init(_ publisher: Upstream) {
             self.publisher = publisher
         }
+    }
+
+    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+    extension AsyncThrowingPublisher {
+        public typealias Element = Upstream.Output
+
+        public typealias AsyncIterator = Iterator
 
         public func makeAsyncIterator() -> Iterator {
             let inner = Iterator.Inner()
@@ -48,129 +36,4 @@
         }
     }
 
-    @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-    extension AsyncThrowingPublisher.Iterator {
-
-        // SAFETY: `lock` guards `pending`, `state` and `pendingDemand`; no continuation is resumed under it.
-        @safe
-        fileprivate final class Inner: Subscriber, Cancellable, @unchecked Sendable {
-            typealias Input = Upstream.Output
-            typealias Failure = Upstream.Failure
-
-            private enum State {
-                case awaitingSubscription
-                case subscribed(any Subscription)
-                case terminal(any Swift.Error?)
-            }
-
-            private let lock = unsafe UnfairLock.allocate()
-            private var pending: [UnsafeContinuation<Input?, any Swift.Error>] = unsafe []
-            private var state = State.awaitingSubscription
-            private var pendingDemand = Subscribers.Demand.none
-
-            deinit {
-                unsafe lock.deallocate()
-            }
-
-            func receive(subscription: any Subscription) {
-                unsafe lock.lock()
-                guard case .awaitingSubscription = state else {
-                    unsafe lock.unlock()
-                    subscription.cancel()
-                    return
-                }
-                state = .subscribed(subscription)
-                let pendingDemand = self.pendingDemand
-                self.pendingDemand = .none
-                unsafe lock.unlock()
-                if pendingDemand != .none {
-                    subscription.request(pendingDemand)
-                }
-            }
-
-            func receive(_ input: Input) -> Subscribers.Demand {
-                unsafe lock.lock()
-                guard case .subscribed = state else {
-                    let pending = unsafe self.pending.take()
-                    unsafe lock.unlock()
-                    unsafe pending.resumeAllWithNil()
-                    return .none
-                }
-                unsafe precondition(!pending.isEmpty, "Received an output without requesting demand")
-                let continuation = unsafe pending.removeFirst()
-                unsafe lock.unlock()
-                unsafe continuation.resume(returning: Transfer(value: input).value)
-                return .none
-            }
-
-            func receive(completion: Subscribers.Completion<Failure>) {
-                unsafe lock.lock()
-                switch state {
-                case .awaitingSubscription, .subscribed:
-                    if let continuation = unsafe pending.first {
-                        state = .terminal(nil)
-                        let remaining = unsafe pending.take().dropFirst()
-                        unsafe lock.unlock()
-                        switch completion {
-                        case .finished:
-                            unsafe continuation.resume(returning: nil)
-
-                        case .failure(let error):
-                            unsafe continuation.resume(throwing: error)
-                        }
-                        unsafe remaining.resumeAllWithNil()
-                    } else {
-                        state = .terminal(completion.failure)
-                        unsafe lock.unlock()
-                    }
-
-                case .terminal:
-                    let pending = unsafe self.pending.take()
-                    unsafe lock.unlock()
-                    unsafe pending.resumeAllWithNil()
-                }
-            }
-
-            func cancel() {
-                unsafe lock.lock()
-                let pending = unsafe self.pending.take()
-                guard case .subscribed(let subscription) = state else {
-                    state = .terminal(nil)
-                    unsafe lock.unlock()
-                    unsafe pending.resumeAllWithNil()
-                    return
-                }
-                state = .terminal(nil)
-                unsafe lock.unlock()
-                subscription.cancel()
-                unsafe pending.resumeAllWithNil()
-            }
-
-            fileprivate func next() async throws -> Input? {
-                return unsafe try await withUnsafeThrowingContinuation { continuation in
-                    unsafe lock.lock()
-                    switch state {
-                    case .awaitingSubscription:
-                        unsafe pending.append(continuation)
-                        pendingDemand += 1
-                        unsafe lock.unlock()
-
-                    case .subscribed(let subscription):
-                        unsafe pending.append(continuation)
-                        unsafe lock.unlock()
-                        subscription.request(.max(1))
-
-                    case .terminal(nil):
-                        unsafe lock.unlock()
-                        unsafe continuation.resume(returning: nil)
-
-                    case .terminal(let error?):
-                        state = .terminal(nil)
-                        unsafe lock.unlock()
-                        unsafe continuation.resume(throwing: error)
-                    }
-                }
-            }
-        }
-    }
 #endif

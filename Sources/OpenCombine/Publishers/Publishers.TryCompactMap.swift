@@ -13,9 +13,6 @@ extension Publishers.TryCompactMap {
 extension Publishers {
 
     public struct TryCompactMap<Upstream: Publisher, Output>: Publisher {
-
-        public typealias Failure = Swift.Error
-
         public let upstream: Upstream
 
         public let transform: (Upstream.Output) throws -> Output?
@@ -27,33 +24,14 @@ extension Publishers {
             self.upstream = upstream
             self.transform = transform
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Downstream.Input == Output, Downstream.Failure == any Failure {
-            upstream.subscribe(Inner(downstream: subscriber, filter: transform))
-        }
     }
 }
 
 extension Publishers.TryCompactMap {
-    private final class Inner<Downstream: Subscriber>: FilterProducer<
-        Downstream,
-        Upstream.Output,
-        Output,
-        Upstream.Failure,
-        (Upstream.Output) throws -> Output?
-    >
-    where Downstream.Failure == any Swift.Error, Downstream.Input == Output {
-        override func receive(
-            newValue: Upstream.Output
-        ) -> PartialCompletion<Output?, any Swift.Error> {
-            do throws(any Swift.Error) {
-                return try .continue(filter(newValue))
-            } catch {
-                return .failure(error)
-            }
-        }
+    public typealias Failure = Swift.Error
 
-        override var description: String { return "TryCompactMap" }
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Downstream.Input == Output, Downstream.Failure == any Failure {
+        upstream.subscribe(Inner(downstream: subscriber, filter: transform))
     }
 }

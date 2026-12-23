@@ -1,11 +1,6 @@
 extension Publishers {
 
     public struct TryComparison<Upstream: Publisher>: Publisher {
-
-        public typealias Output = Upstream.Output
-
-        public typealias Failure = Swift.Error
-
         public let upstream: Upstream
 
         public let areInIncreasingOrder: (Upstream.Output, Upstream.Output) throws -> Bool
@@ -18,20 +13,26 @@ extension Publishers {
             self.upstream = upstream
             self.areInIncreasingOrder = areInIncreasingOrder
         }
-
-        public func receive<Downstream: Subscriber>(subscriber: Downstream)
-        where Upstream.Output == Downstream.Input, Downstream.Failure == any Swift.Error {
-            let inner = Inner(
-                downstream: subscriber,
-                areInIncreasingOrder: areInIncreasingOrder
-            )
-            upstream.subscribe(inner)
-        }
     }
 }
 
 extension Publishers.TryComparison {
-    private final class Inner<Downstream: Subscriber>: ReduceProducer<
+    public typealias Output = Upstream.Output
+
+    public typealias Failure = Swift.Error
+
+    public func receive<Downstream: Subscriber>(subscriber: Downstream)
+    where Upstream.Output == Downstream.Input, Downstream.Failure == any Swift.Error {
+        let inner = Inner(
+            downstream: subscriber,
+            areInIncreasingOrder: areInIncreasingOrder
+        )
+        upstream.subscribe(inner)
+    }
+}
+
+extension Publishers.TryComparison {
+    fileprivate final class Inner<Downstream: Subscriber>: ReduceProducer<
         Downstream,
         Upstream.Output,
         Upstream.Output,
