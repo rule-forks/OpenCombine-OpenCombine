@@ -16,6 +16,10 @@ extension Publishers {
             self.inner = upstream.multicast(subject: .init()).autoconnect()
             self.upstream = upstream
         }
+
+        public static func == (lhs: Share, rhs: Share) -> Bool {
+            return lhs === rhs
+        }
     }
 }
 
@@ -31,7 +35,4 @@ extension Publishers.Share {
         inner.subscribe(subscriber)
     }
 
-    public static func == (lhs: Publishers.Share<Upstream>, rhs: Publishers.Share<Upstream>) -> Bool {
-        return lhs === rhs
-    }
 }
