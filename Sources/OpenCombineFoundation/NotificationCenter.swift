@@ -119,6 +119,7 @@ extension Notification {
             self.center = center
             self.name = name
             self.object = object
+            // SAFETY: never reassigned; the observer only passes it on, and `downstreamLock` serializes delivery to it.
             nonisolated(unsafe) let downstream = downstream
             self.observation =
                 center

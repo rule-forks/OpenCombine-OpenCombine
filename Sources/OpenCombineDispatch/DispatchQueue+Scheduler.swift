@@ -30,6 +30,7 @@ extension DispatchQueue.OCombine {
         _ action: @escaping () -> Void
     ) {
         let options = options ?? .init()
+        // SAFETY: handed to the queue, which runs it once; this function never calls it.
         nonisolated(unsafe) let action = action
         queue.async(
             group: options.group,
@@ -46,6 +47,7 @@ extension DispatchQueue.OCombine {
         _ action: @escaping () -> Void
     ) {
         let options = options ?? .init()
+        // SAFETY: handed to the queue, which runs it once; this function never calls it.
         nonisolated(unsafe) let action = action
         queue.asyncAfter(
             deadline: date.dispatchTime,
@@ -63,6 +65,8 @@ extension DispatchQueue.OCombine {
         _ action: @escaping () -> Void
     ) -> any Cancellable {
         let options = options ?? .init()
+        // SAFETY: only the timer source's event handler calls it, and a source never runs its handler
+        // concurrently with itself; this function never calls it.
         nonisolated(unsafe) let action = action
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.setEventHandler(

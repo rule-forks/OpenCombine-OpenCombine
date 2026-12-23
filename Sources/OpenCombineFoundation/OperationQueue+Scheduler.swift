@@ -62,6 +62,7 @@ extension OperationQueue.OCombine {
         options: SchedulerOptions?,
         _ action: @escaping () -> Void
     ) {
+        // SAFETY: handed to one operation, which runs it once; this function never calls it.
         nonisolated(unsafe) let action = action
         let op = BlockOperation(block: { unsafe action() })
         queue.addOperation(op)

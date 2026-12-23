@@ -65,8 +65,10 @@ extension DebugHook {
         return hook.handlers.contains(Handler(handler: handler))
     }
 
+    // SAFETY: read and written only while `globalLock` is held.
     nonisolated(unsafe) private static var globalHook: DebugHook?
 
+    // SAFETY: allocated once, never reassigned or deallocated; the lock synchronizes its own use.
     nonisolated(unsafe) private static let globalLock = unsafe UnfairLock.allocate()
 
     internal var debugHandlers: [any _Introspection] {
