@@ -973,6 +973,7 @@ final class PublisherConcurrencyTests: XCTestCase {
 
         XCTAssertEqual(numberOfTasksFinished, 3)
         XCTAssertEqual(subscription.history, [.requested(.max(1)), .requested(.max(1))])
+        releaseErrorHeldByXCTest()
         XCTAssertEqual(deinitCount, 1)
 
         withExtendedLifetime(publisher.erasedSubscriber) {}
@@ -999,6 +1000,7 @@ final class PublisherConcurrencyTests: XCTestCase {
         }
 
         XCTAssertEqual(subscription.history, [])
+        releaseErrorHeldByXCTest()
         XCTAssertEqual(deinitCount, 1)
 
         let value = try await asyncIterator.next()
@@ -1027,6 +1029,12 @@ private actor IteratorWrapper<Iterator: AsyncIteratorProtocol> {
         iterator = iteratorCopy
         return result
     }
+}
+
+/// Apple's XCTest keeps the last error that was thrown in the process, so that it can show
+/// where a failure began, and lets it go when the next error is thrown.
+private func releaseErrorHeldByXCTest() {
+    do { throw TestingError.oops } catch {}
 }
 
 private final class RefError: Error {

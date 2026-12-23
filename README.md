@@ -36,15 +36,17 @@ Name the branch `main`: there are no version tags until rule.codes' packages hav
 
 [pointfreeco-combine-schedulers](https://github.com/rule-forks/pointfreeco-combine-schedulers) depends on this one for its trait `OpenCombineSchedulers`.
 
-On macOS 27, seven of OpenCombine's tests fail against this package and against OpenCombine 0.14.0 itself: four in `DispatchQueueSchedulerTests`, `testMapKeyPathReflection`, and two in `PublisherConcurrencyTests`.
+On macOS 27, seven of OpenCombine's own tests fail against this package, and the same seven fail against OpenCombine 0.14.0 itself. In none of them is the publisher at fault:
+
+- Four in `DispatchQueueSchedulerTests`: the clock of Apple silicon counts in steps of 125/3 nanoseconds, so a time that is no whole number of steps is rounded.
+- `testMapKeyPathReflection`: the test looks for the text `KeyPath` in the description of a key path, and Swift now writes `\Int.<computed …>` there. It fails on Linux too.
+- `testThrowingFailNonZeroDemand` and `testThrowingFailWithZeroDemand` in `PublisherConcurrencyTests`: they check that a thrown error is freed at once, and Apple's XCTest keeps the last thrown error until the next one.
+
+The copies of these tests in this repository allow for that and check the same behaviour, so `swift test` passes.
 
 On Linux with Swift 6.4, `swift test` builds and runs OpenCombine's tests except one file. `NotificationCenterTests` is left out of the build where Foundation is not Apple's: its test double overrides five methods of `NotificationCenter`, which the open-source Foundation declares in an extension and does not let another module override. OpenCombine 0.14.0 does not build its tests there for the same reason. There, `Fork Tests` checks the publisher against a real `NotificationCenter` instead: demand, cancellation, the lifetime of the center, and equality.
 
-`rule codes fork oracle` runs OpenCombine's tests against this package. It names the test below as a known failure and fails on every other one.
-
-## What differs from OpenCombine
-
-- test `OpenCombineTests.MapKeyPathTests.testMapKeyPathReflection`: accepted. The test looks for the text `KeyPath` in the description of a key path, and Swift now describes a key path as `\Int.<computed …>`, so that text is gone. It fails at OpenCombine 0.14.0 itself too. The mirror holds the key path itself, as OpenCombine's does; only the text of Swift's description changed. The copy of the test in this repository expects `\Int.` instead, so `swift test` passes; `rule codes fork oracle` runs OpenCombine's copy, which still fails.
+`rule codes fork oracle` runs OpenCombine's tests against this package. It counts a test that fails at OpenCombine 0.14.0 too apart, and fails on every other one.
 
 ## License
 
