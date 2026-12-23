@@ -110,12 +110,12 @@ final class DispatchQueueSchedulerTests: XCTestCase {
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()
 
-        let time = Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 42))
+        let time = Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 125))
         let encodedData = try encoder
             .encode(KeyedWrapper(value: time))
         let encodedString = String(decoding: encodedData, as: UTF8.self)
 
-        XCTAssertEqual(encodedString, #"{"value":42}"#)
+        XCTAssertEqual(encodedString, #"{"value":125}"#)
 
         let decodedTime = try decoder
             .decode(KeyedWrapper<Scheduler.SchedulerTimeType>.self, from: encodedData)
@@ -181,6 +181,22 @@ final class DispatchQueueSchedulerTests: XCTestCase {
 #else
 #error("This architecture isn't known. Add it to the 32-bit or 64-bit line.")
 #endif
+        // arm64 Darwin keeps a whole number of ticks, so only multiples of 125 ns come back unchanged.
+        #if canImport(Darwin) && arch(arm64)
+        let minWholeTicks = minNanoseconds - minNanoseconds % 125
+        let maxWholeTicks = maxNanoseconds - maxNanoseconds % 125
+        XCTAssertEqual(makeStride(.nanoseconds(minWholeTicks)).magnitude, minWholeTicks)
+        XCTAssertEqual(makeStride(.nanoseconds(-625)).magnitude, -625)
+        XCTAssertEqual(makeStride(.nanoseconds(-375)).magnitude, -375)
+        XCTAssertEqual(makeStride(.nanoseconds(-250)).magnitude, -250)
+        XCTAssertEqual(makeStride(.nanoseconds(-125)).magnitude, -125)
+        XCTAssertEqual(makeStride(.nanoseconds(0)).magnitude, 0)
+        XCTAssertEqual(makeStride(.nanoseconds(125)).magnitude, 125)
+        XCTAssertEqual(makeStride(.nanoseconds(250)).magnitude, 250)
+        XCTAssertEqual(makeStride(.nanoseconds(375)).magnitude, 375)
+        XCTAssertEqual(makeStride(.nanoseconds(625)).magnitude, 625)
+        XCTAssertEqual(makeStride(.nanoseconds(maxWholeTicks)).magnitude, maxWholeTicks)
+        #else
         XCTAssertEqual(makeStride(.nanoseconds(minNanoseconds)).magnitude, minNanoseconds)
         XCTAssertEqual(makeStride(.nanoseconds(-128)).magnitude, -128)
         XCTAssertEqual(makeStride(.nanoseconds(-57)).magnitude, -57)
@@ -193,15 +209,6 @@ final class DispatchQueueSchedulerTests: XCTestCase {
         XCTAssertEqual(makeStride(.nanoseconds(1)).magnitude, 1)
         XCTAssertEqual(makeStride(.nanoseconds(3)).magnitude, 3)
         XCTAssertEqual(makeStride(.nanoseconds(8)).magnitude, 8)
-        // arm64 Darwin keeps a whole number of ticks, so only multiples of 125 ns come back unchanged.
-        #if canImport(Darwin) && arch(arm64)
-        let wholeTicks = maxNanoseconds - maxNanoseconds % 125
-        XCTAssertEqual(makeStride(.nanoseconds(125)).magnitude, 125)
-        XCTAssertEqual(makeStride(.nanoseconds(250)).magnitude, 250)
-        XCTAssertEqual(makeStride(.nanoseconds(375)).magnitude, 375)
-        XCTAssertEqual(makeStride(.nanoseconds(625)).magnitude, 625)
-        XCTAssertEqual(makeStride(.nanoseconds(wholeTicks)).magnitude, wholeTicks)
-        #else
         XCTAssertEqual(makeStride(.nanoseconds(17)).magnitude, 17)
         XCTAssertEqual(makeStride(.nanoseconds(33)).magnitude, 33)
         XCTAssertEqual(makeStride(.nanoseconds(57)).magnitude, 57)
