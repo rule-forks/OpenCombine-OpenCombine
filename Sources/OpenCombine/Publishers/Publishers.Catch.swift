@@ -153,7 +153,7 @@ extension Publishers.Catch {
             unsafe lock.deallocate()
         }
 
-        func receivePre(subscription: any Subscription) {
+        func receivePre(subscription: some Subscription) {
             unsafe lock.lock()
             guard case .pendingPre = state else {
                 unsafe lock.unlock()
@@ -207,7 +207,7 @@ extension Publishers.Catch {
             }
         }
 
-        func receivePost(subscription: any Subscription) {
+        func receivePost(subscription: some Subscription) {
             unsafe lock.lock()
             guard case .pendingPost = state else {
                 unsafe lock.unlock()

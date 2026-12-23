@@ -272,7 +272,7 @@ extension Publishers.FlatMap {
         fileprivate var playgroundDescription: Any { return description }
 
         private func receiveInner(
-            subscription: any Subscription,
+            subscription: some Subscription,
             _ index: SubscriptionIndex
         ) {
             unsafe lock.lock()

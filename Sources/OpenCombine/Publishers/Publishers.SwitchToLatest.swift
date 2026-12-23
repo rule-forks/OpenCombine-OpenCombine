@@ -204,7 +204,7 @@ extension Publishers.SwitchToLatest {
 
         var playgroundDescription: Any { return description }
 
-        private func receiveInner(subscription: any Subscription, _ index: UInt64) {
+        private func receiveInner(subscription: some Subscription, _ index: UInt64) {
             unsafe lock.lock()
             guard currentInnerIndex == index && !cancelled && currentInnerSubscription == nil else {
                 unsafe lock.unlock()

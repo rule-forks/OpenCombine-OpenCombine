@@ -126,7 +126,7 @@ extension Publishers.DropUntilOutput {
             unsafe downstreamLock.unlock()
         }
 
-        private func receiveOther(subscription: any Subscription) {
+        private func receiveOther(subscription: some Subscription) {
             guard otherSubscription == nil else {
                 subscription.cancel()
                 return

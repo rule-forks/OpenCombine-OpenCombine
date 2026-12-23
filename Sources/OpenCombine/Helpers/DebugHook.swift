@@ -36,7 +36,7 @@ extension DebugHook {
         return unsafe globalHook
     }
 
-    internal static func enable(_ handler: any _Introspection) {
+    internal static func enable(_ handler: some _Introspection) {
         let hook: DebugHook
         unsafe DebugHook.globalLock.lock()
         defer { unsafe DebugHook.globalLock.unlock() }
@@ -51,7 +51,7 @@ extension DebugHook {
         hook.handlers.insert(Handler(handler: handler))
     }
 
-    internal static func disable(_ handler: any _Introspection) {
+    internal static func disable(_ handler: some _Introspection) {
         unsafe DebugHook.globalLock.lock()
         defer { unsafe DebugHook.globalLock.unlock() }
         guard let hook = unsafe DebugHook.globalHook else { return }
@@ -64,7 +64,7 @@ extension DebugHook {
         }
     }
 
-    internal static func handlerIsEnabled(_ handler: any _Introspection) -> Bool {
+    internal static func handlerIsEnabled(_ handler: some _Introspection) -> Bool {
         unsafe DebugHook.globalLock.lock()
         defer { unsafe DebugHook.globalLock.unlock() }
         guard let hook = unsafe DebugHook.globalHook else { return false }
@@ -73,9 +73,9 @@ extension DebugHook {
         return hook.handlers.contains(Handler(handler: handler))
     }
 
-    private nonisolated(unsafe) static var globalHook: DebugHook?
+    nonisolated(unsafe) private static var globalHook: DebugHook?
 
-    private nonisolated(unsafe) static let globalLock = unsafe UnfairLock.allocate()
+    nonisolated(unsafe) private static let globalLock = unsafe UnfairLock.allocate()
 
     internal var debugHandlers: [any _Introspection] {
         unsafe lock.lock()
@@ -103,7 +103,7 @@ extension DebugHook {
 
     internal func willReceive<Downstream: Subscriber>(
         subscriber: Downstream,
-        subscription: any Subscription
+        subscription: some Subscription
     ) {
         for debugHandler in debugHandlers {
             debugHandler.willReceive(subscriber: subscriber, subscription: subscription)
@@ -112,7 +112,7 @@ extension DebugHook {
 
     internal func didReceive<Downstream: Subscriber>(
         subscriber: Downstream,
-        subscription: any Subscription
+        subscription: some Subscription
     ) {
         for debugHandler in debugHandlers {
             debugHandler.didReceive(subscriber: subscriber, subscription: subscription)
@@ -160,25 +160,25 @@ extension DebugHook {
         }
     }
 
-    internal func willRequest(subscription: any Subscription, demand: Subscribers.Demand) {
+    internal func willRequest(subscription: some Subscription, demand: Subscribers.Demand) {
         for debugHandler in debugHandlers {
             debugHandler.willRequest(subscription: subscription, demand)
         }
     }
 
-    internal func didRequest(subscription: any Subscription, demand: Subscribers.Demand) {
+    internal func didRequest(subscription: some Subscription, demand: Subscribers.Demand) {
         for debugHandler in debugHandlers {
             debugHandler.didRequest(subscription: subscription, demand)
         }
     }
 
-    internal func willCancel(subscription: any Subscription) {
+    internal func willCancel(subscription: some Subscription) {
         for debugHandler in debugHandlers {
             debugHandler.willCancel(subscription: subscription)
         }
     }
 
-    internal func didCancel(subscription: any Subscription) {
+    internal func didCancel(subscription: some Subscription) {
         for debugHandler in debugHandlers {
             debugHandler.didCancel(subscription: subscription)
         }

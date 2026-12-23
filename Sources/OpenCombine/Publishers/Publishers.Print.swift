@@ -38,7 +38,7 @@ extension Publishers {
 
         public func receive<Downstream: Subscriber>(subscriber: Downstream)
         where Failure == Downstream.Failure, Output == Downstream.Input {
-            let inner = Inner(downstream: subscriber, prefix: prefix, stream: stream)
+            let inner = Inner(downstream: subscriber, parent: self)
             upstream.subscribe(inner)
         }
     }
@@ -70,10 +70,10 @@ extension Publishers.Print {
         private var status = SubscriptionStatus.awaitingSubscription
         private let lock = unsafe UnfairLock.allocate()
 
-        init(downstream: Downstream, prefix: String, stream: any TextOutputStream?) {
+        init(downstream: Downstream, parent: Publishers.Print<Upstream>) {
             self.downstream = downstream
-            self.prefix = prefix.isEmpty ? "" : "\(prefix): "
-            self.stream = stream.map(PrintTarget.init)
+            self.prefix = parent.prefix.isEmpty ? "" : "\(parent.prefix): "
+            self.stream = parent.stream.map(PrintTarget.init)
         }
 
         deinit {

@@ -134,7 +134,7 @@ extension Publishers.SubscribeOn {
 
         private func scheduledRequest(
             _ demand: Subscribers.Demand,
-            subscription: any Subscription
+            subscription: some Subscription
         ) {
             unsafe upstreamLock.lock()
             subscription.request(demand)
@@ -154,7 +154,7 @@ extension Publishers.SubscribeOn {
             }
         }
 
-        private func scheduledCancel(_ subscription: any Subscription) {
+        private func scheduledCancel(_ subscription: some Subscription) {
             unsafe upstreamLock.lock()
             subscription.cancel()
             unsafe upstreamLock.unlock()

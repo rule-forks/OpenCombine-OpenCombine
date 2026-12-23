@@ -146,7 +146,7 @@ extension Publishers.Concatenate {
 
         var playgroundDescription: Any { return description }
 
-        private func prefixReceive(subscription: any Subscription) {
+        private func prefixReceive(subscription: some Subscription) {
             unsafe lock.lock()
             guard case .awaitingSubscription = prefixState else {
                 unsafe lock.unlock()
@@ -193,7 +193,7 @@ extension Publishers.Concatenate {
             }
         }
 
-        private func suffixReceive(subscription: any Subscription) {
+        private func suffixReceive(subscription: some Subscription) {
             unsafe lock.lock()
             guard case .awaitingSubscription = suffixState else {
                 unsafe lock.unlock()

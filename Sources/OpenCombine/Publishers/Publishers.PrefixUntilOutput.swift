@@ -139,7 +139,7 @@ extension Publishers.PrefixUntilOutput {
             terminationSubscription?.cancel()
         }
 
-        private func terminationReceive(subscription: any Subscription) {
+        private func terminationReceive(subscription: some Subscription) {
             unsafe lock.lock()
             guard case .awaitingSubscription = terminationState else {
                 unsafe lock.unlock()

@@ -140,7 +140,7 @@ extension Publishers.Autoconnect {
         private let upstreamSubscription: any Subscription
 
         fileprivate init(
-            _ upstreamSubscription: any Subscription,
+            _ upstreamSubscription: some Subscription,
             parent: Publishers.Autoconnect<Upstream>
         ) {
             self.parent = parent

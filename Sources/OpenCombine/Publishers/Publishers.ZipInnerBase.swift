@@ -33,7 +33,7 @@ class ZipInnerBase<Downstream: Subscriber>: CustomStringConvertible {
         abstractMethod()
     }
 
-    final func receivedSubscription(for child: any ZipChildSubscription) {
+    final func receivedSubscription(for child: some ZipChildSubscription) {
         unsafe lock.lock()
         child.state = .active
         let sendSubscriptionDownstream =
@@ -47,7 +47,7 @@ class ZipInnerBase<Downstream: Subscriber>: CustomStringConvertible {
     }
 
     final func receivedChildValue(
-        child: any ZipChildSubscription,
+        child: some ZipChildSubscription,
         _ lockedStoreValue: () -> Void
     ) -> Subscribers.Demand {
         unsafe lock.lock()
@@ -68,7 +68,7 @@ class ZipInnerBase<Downstream: Subscriber>: CustomStringConvertible {
 
     final func receivedCompletion(
         _ completion: Subscribers.Completion<Downstream.Failure>,
-        forChild child: any ZipChildSubscription
+        forChild child: some ZipChildSubscription
     ) {
         switch completion {
         case .failure:
