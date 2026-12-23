@@ -85,7 +85,7 @@ extension RunLoop {
             CFRunLoopAddTimer(
                 getCFRunLoop(),
                 timer.getCFRunLoopTimer(),
-                mode.asCFRunLoopMode()
+                CFRunLoopMode(mode)
             )
         #else
             add(timer.underlyingTimer, forMode: mode)
@@ -101,26 +101,10 @@ extension RunLoop {
     }
 }
 
-#if canImport(CoreFoundation)
-    extension RunLoop.Mode {
-        fileprivate func asCFRunLoopMode() -> CFRunLoopMode {
-            #if canImport(Darwin)
-                return CFRunLoopMode(rawValue as CFString)
-            #else
-                return rawValue.withCString {
-                    #if swift(>=5.3)
-                        let encoding = CFStringBuiltInEncodings.UTF8.rawValue
-                    #else
-                        let encoding = CFStringEncoding(kCFStringEncodingUTF8)
-                    #endif
-
-                    return unsafe CFStringCreateWithCString(
-                        nil,
-                        $0,
-                        encoding
-                    )
-                }
-            #endif
+#if canImport(Darwin)
+    extension CFRunLoopMode {
+        fileprivate init(_ mode: RunLoop.Mode) {
+            self.init(mode.rawValue as CFString)
         }
     }
 #endif
