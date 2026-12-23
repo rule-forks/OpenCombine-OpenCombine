@@ -15,11 +15,12 @@ public struct AnyPublisher<Output, Failure: Swift.Error>: CustomStringConvertibl
     @inlinable
     public init<PublisherType: Publisher>(_ publisher: PublisherType)
     where Output == PublisherType.Output, Failure == PublisherType.Failure {
-        if let erased = publisher as? AnyPublisher<Output, Failure> {
-            box = erased.box
-        } else {
-            box = PublisherBox(base: publisher)
-        }
+        box =
+            if let erased = publisher as? AnyPublisher<Output, Failure> {
+                erased.box
+            } else {
+                PublisherBox(base: publisher)
+            }
     }
 }
 

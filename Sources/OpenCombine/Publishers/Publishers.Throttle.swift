@@ -243,12 +243,12 @@ extension Publishers.Throttle {
 
             unsafe downstreamLock.lock()
 
-            let newDemand: Subscribers.Demand
-            if let input = pendingInput {
-                newDemand = downstream.receive(input)
-            } else {
-                newDemand = .none
-            }
+            let newDemand: Subscribers.Demand =
+                if let input = pendingInput {
+                    downstream.receive(input)
+                } else {
+                    .none
+                }
 
             if let completion = pendingCompletion {
                 downstream.receive(completion: completion)
