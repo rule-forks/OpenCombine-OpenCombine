@@ -97,6 +97,7 @@ let package = Package(
             exclude: testExclusions,
             swiftSettings: [
                 .unsafeFlags(["-enable-testing"]),
+                .swiftLanguageMode(.v5),
                 .define("WASI", .when(platforms: [.wasi])),
             ]
         ),
@@ -109,7 +110,7 @@ let package = Package(
             path: "Fork Tests"
         ),
     ],
-    swiftLanguageModes: [.v5],
+    swiftLanguageModes: [.v6],
     cxxLanguageStandard: .cxx17
 )
 

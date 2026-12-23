@@ -52,7 +52,7 @@
     extension AsyncThrowingPublisher.Iterator {
 
         @safe
-        fileprivate final class Inner: Subscriber, Cancellable {
+        fileprivate final class Inner: Subscriber, Cancellable, @unchecked Sendable {
             typealias Input = Upstream.Output
             typealias Failure = Upstream.Failure
 
@@ -98,7 +98,7 @@
                 unsafe precondition(!pending.isEmpty, "Received an output without requesting demand")
                 let continuation = unsafe pending.removeFirst()
                 unsafe lock.unlock()
-                unsafe continuation.resume(returning: input)
+                unsafe continuation.resume(returning: Transfer(value: input).value)
                 return .none
             }
 

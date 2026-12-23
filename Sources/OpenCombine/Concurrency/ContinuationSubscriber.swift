@@ -98,7 +98,7 @@
             unsafe lock.lock()
             if let continuation = unsafe self.continuation.take() {
                 unsafe lock.unlock()
-                unsafe continuation.resume(returning: input)
+                unsafe continuation.resume(returning: Transfer(value: input).value)
             } else {
                 assertionFailure("Unexpected state: already completed")
                 unsafe lock.unlock()
