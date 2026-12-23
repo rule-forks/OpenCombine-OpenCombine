@@ -1,7 +1,7 @@
 public import Foundation
 import OpenCombine
 
-extension Foundation.Timer.OCombine.TimerPublisher {
+extension Timer.OCombine.TimerPublisher {
     struct Side {
         let send: (Date) -> Void
 

@@ -27,7 +27,7 @@ extension RunLoop.OCombine {
         options: SchedulerOptions?,
         _ action: @escaping () -> Void
     ) {
-        let timer = Timer(
+        let timer = ScheduledTimer(
             fire: date.date,
             interval: 0,
             repeats: false,
@@ -44,7 +44,7 @@ extension RunLoop.OCombine {
         options: SchedulerOptions?,
         _ action: @escaping () -> Void
     ) -> any Cancellable {
-        let timer = Timer(
+        let timer = ScheduledTimer(
             fire: date.date,
             interval: interval.timeInterval,
             repeats: true,

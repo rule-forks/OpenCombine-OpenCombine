@@ -5,7 +5,7 @@ public import OpenCombine
     import OpenCombine_Helpers_Shims
 #endif
 
-extension Foundation.Timer.OCombine {
+extension Timer.OCombine {
     @safe
     public final class TimerPublisher: ConnectablePublisher {
         public let interval: TimeInterval
@@ -38,7 +38,7 @@ extension Foundation.Timer.OCombine {
     }
 }
 
-extension Foundation.Timer.OCombine.TimerPublisher {
+extension Timer.OCombine.TimerPublisher {
     public typealias Output = Date
     public typealias Failure = Never
 
@@ -54,13 +54,13 @@ extension Foundation.Timer.OCombine.TimerPublisher {
     public func connect() -> any Cancellable {
         // SAFETY: `fire` reads `sides` only under `lock`, and touches no other mutable state.
         nonisolated(unsafe) let fire = self.fire
-        let timer = Foundation.Timer(timeInterval: interval, repeats: true, block: { unsafe fire($0) })
+        let timer = Timer(timeInterval: interval, repeats: true, block: { unsafe fire($0) })
         timer.tolerance = tolerance ?? 0
         runLoop.add(timer, forMode: mode)
         return CancellableTimer(timer: timer, publisher: self)
     }
 
-    private func fire(_ timer: Foundation.Timer) {
+    private func fire(_ timer: Timer) {
         unsafe lock.lock()
         let sides = self.sides
         unsafe lock.unlock()

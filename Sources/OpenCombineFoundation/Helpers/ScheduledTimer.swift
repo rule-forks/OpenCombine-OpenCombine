@@ -4,7 +4,7 @@ import Foundation
     import CoreFoundation
 #endif
 
-internal struct Timer {
+internal struct ScheduledTimer {
     fileprivate let underlyingTimer: UnderlyingTimer
 
     private init(underlyingTimer: UnderlyingTimer) {
@@ -15,7 +15,7 @@ internal struct Timer {
         fire date: Date,
         interval: TimeInterval,
         repeats: Bool,
-        block: @escaping (Timer) -> Void
+        block: @escaping (ScheduledTimer) -> Void
     ) {
         #if canImport(Darwin)
             underlyingTimer = CFRunLoopTimerCreateWithHandler(
@@ -24,7 +24,7 @@ internal struct Timer {
                 interval,
                 0,
                 0,
-                { block(Timer(underlyingTimer: $0)) }
+                { block(ScheduledTimer(underlyingTimer: $0)) }
             )
         #else
             // SAFETY: only the one run loop that the timer is added to calls it; this initializer never does.
@@ -33,7 +33,7 @@ internal struct Timer {
                 fire: date,
                 interval: interval,
                 repeats: repeats,
-                block: { unsafe block(Timer(underlyingTimer: $0)) }
+                block: { unsafe block(ScheduledTimer(underlyingTimer: $0)) }
             )
         #endif
     }
@@ -41,7 +41,7 @@ internal struct Timer {
     internal init(
         timeInterval: TimeInterval,
         repeats: Bool,
-        block: @escaping (Timer) -> Void
+        block: @escaping (ScheduledTimer) -> Void
     ) {
         self.init(
             fire: Date() + timeInterval,
@@ -52,11 +52,11 @@ internal struct Timer {
     }
 }
 
-extension Timer {
+extension ScheduledTimer {
     #if canImport(Darwin)
         fileprivate typealias UnderlyingTimer = CFRunLoopTimer?
     #else
-        fileprivate typealias UnderlyingTimer = Foundation.Timer
+        fileprivate typealias UnderlyingTimer = Timer
     #endif
 
     #if canImport(Darwin)
@@ -67,7 +67,7 @@ extension Timer {
 }
 
 extension RunLoop {
-    internal func add(_ timer: Timer, forMode mode: RunLoop.Mode) {
+    internal func add(_ timer: ScheduledTimer, forMode mode: RunLoop.Mode) {
         #if canImport(Darwin)
             CFRunLoopAddTimer(
                 getCFRunLoop(),
@@ -98,7 +98,7 @@ extension RunLoop {
     }
 #endif
 
-extension Timer {
+extension ScheduledTimer {
 
     internal var tolerance: TimeInterval {
         get {

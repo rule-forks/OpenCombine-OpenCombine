@@ -5,7 +5,7 @@ public import OpenCombine
     import OpenCombine_Helpers_Shims
 #endif
 
-extension Foundation.Timer.OCombine.TimerPublisher {
+extension Timer.OCombine.TimerPublisher {
     @safe
     final class Inner<Downstream: Subscriber>: Subscription
     where Downstream.Input == Date, Downstream.Failure == Never {
@@ -13,11 +13,11 @@ extension Foundation.Timer.OCombine.TimerPublisher {
 
         private var pending = Subscribers.Demand.none
 
-        private weak var parent: Foundation.Timer.OCombine.TimerPublisher?
+        private weak var parent: Timer.OCombine.TimerPublisher?
 
         private let lock = unsafe UnfairLock.allocate()
 
-        init(parent: Foundation.Timer.OCombine.TimerPublisher, downstream: Downstream) {
+        init(parent: Timer.OCombine.TimerPublisher, downstream: Downstream) {
             self.parent = parent
             self.downstream = downstream
         }
@@ -28,7 +28,7 @@ extension Foundation.Timer.OCombine.TimerPublisher {
     }
 }
 
-extension Foundation.Timer.OCombine.TimerPublisher.Inner {
+extension Timer.OCombine.TimerPublisher.Inner {
     func send(_ date: Date) {
         unsafe lock.lock()
         guard let downstream = self.downstream, pending != .none else {

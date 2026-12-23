@@ -1,6 +1,6 @@
 public import Foundation
 
-extension Foundation.Timer {
+extension Timer {
 
     public static func publish(
         every interval: TimeInterval,
@@ -16,7 +16,7 @@ extension Foundation.Timer {
 }
 
 #if !canImport(Combine)
-    extension Foundation.Timer {
+    extension Timer {
 
         public typealias TimerPublisher = OCombine.TimerPublisher
     }
