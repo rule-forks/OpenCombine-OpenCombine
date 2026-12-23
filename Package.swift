@@ -107,7 +107,6 @@ let package = Package(
                 .target(name: "OpenCombine"),
                 .target(name: "OpenCombineFoundation"),
             ],
-            path: "Fork Tests"
         ),
     ],
     swiftLanguageModes: [.v6],
