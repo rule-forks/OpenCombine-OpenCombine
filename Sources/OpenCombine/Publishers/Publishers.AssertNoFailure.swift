@@ -2,7 +2,7 @@ extension Publisher {
 
     public func assertNoFailure(
         _ prefix: String = "",
-        file: StaticString = #file,
+        file: StaticString = #filePath,
         line: UInt = #line
     ) -> Publishers.AssertNoFailure<Self> {
         return .init(upstream: self, prefix: prefix, file: file, line: line)
