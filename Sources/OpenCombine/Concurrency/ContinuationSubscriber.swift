@@ -30,15 +30,14 @@
     @safe
     private final class ContinuationSubscriber<
         Input,
-        UpstreamFailure: Swift.Error,
-        ErrorOrNever: Swift.Error
+        UpstreamFailure: Swift.Error
     >: Subscriber {
 
-        private var continuation: UnsafeContinuation<Input, ErrorOrNever>?
+        private var continuation: UnsafeContinuation<Result<Input, UpstreamFailure>, Never>?
         private var subscription: any Subscription?
         private let lock = unsafe UnfairLock.allocate()
 
-        private init(_ continuation: UnsafeContinuation<Input, ErrorOrNever>) {
+        private init(_ continuation: UnsafeContinuation<Result<Input, UpstreamFailure>, Never>) {
             unsafe self.continuation = unsafe continuation
         }
 
@@ -48,22 +47,23 @@
     }
 
     @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-    extension ContinuationSubscriber where ErrorOrNever == any Swift.Error {
+    extension ContinuationSubscriber {
         fileprivate static func withUnsafeThrowingSubscription<Upstream: Publisher>(
             _ upstream: Upstream
-        ) async throws -> Input
+        ) async throws(UpstreamFailure) -> Input
         where
             Upstream.Output == Input,
             Upstream.Failure == UpstreamFailure
         {
-            unsafe try await withUnsafeThrowingContinuation { continuation in
+            let result = unsafe await withUnsafeContinuation { continuation in
                 unsafe upstream.subscribe(ContinuationSubscriber(continuation))
             }
+            return try result.get()
         }
     }
 
     @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-    extension ContinuationSubscriber where UpstreamFailure == Never, ErrorOrNever == Never {
+    extension ContinuationSubscriber where UpstreamFailure == Never {
         fileprivate static func withUnsafeSubscription<Upstream: Publisher>(
             _ upstream: Upstream
         ) async -> Input
@@ -71,9 +71,10 @@
             Upstream.Output == Input,
             Upstream.Failure == Never
         {
-            unsafe await withUnsafeContinuation { continuation in
+            let result = unsafe await withUnsafeContinuation { continuation in
                 unsafe upstream.subscribe(ContinuationSubscriber(continuation))
             }
+            return result.success
         }
     }
 
@@ -98,7 +99,7 @@
             unsafe lock.lock()
             if let continuation = unsafe self.continuation.take() {
                 unsafe lock.unlock()
-                unsafe continuation.resume(returning: Transfer(value: input).value)
+                unsafe continuation.resume(returning: .success(Transfer(value: input).value))
             } else {
                 assertionFailure("Unexpected state: already completed")
                 unsafe lock.unlock()
@@ -117,10 +118,7 @@
             unsafe lock.lock()
             if let continuation = unsafe self.continuation.take() {
                 unsafe lock.unlock()
-                guard let error = error as? ErrorOrNever else {
-                    preconditionFailure("Failure is not ErrorOrNever")
-                }
-                unsafe continuation.resume(throwing: error)
+                unsafe continuation.resume(returning: .failure(error))
             } else {
                 assertionFailure("Unexpected state: already completed")
                 unsafe lock.unlock()

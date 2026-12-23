@@ -13,7 +13,7 @@
         @safe
         final class Inner: Subscriber, Cancellable, @unchecked Sendable {
             private let lock = unsafe UnfairLock.allocate()
-            private var pending: [UnsafeContinuation<Input?, any Swift.Error>] = unsafe []
+            private var pending: [UnsafeContinuation<Result<Input?, Failure>, Never>] = unsafe []
             private var state = State.awaitingSubscription
             private var pendingDemand = Subscribers.Demand.none
 
@@ -50,13 +50,13 @@
             guard case .subscribed = state else {
                 let pending = unsafe self.pending.take()
                 unsafe lock.unlock()
-                unsafe pending.resumeAllWithNil()
+                unsafe Self.finish(pending)
                 return .none
             }
             unsafe precondition(!pending.isEmpty, "Received an output without requesting demand")
             let continuation = unsafe pending.removeFirst()
             unsafe lock.unlock()
-            unsafe continuation.resume(returning: Transfer(value: input).value)
+            unsafe continuation.resume(returning: .success(Transfer(value: input).value))
             return .none
         }
 
@@ -70,12 +70,12 @@
                     unsafe lock.unlock()
                     switch completion {
                     case .finished:
-                        unsafe continuation.resume(returning: nil)
+                        unsafe continuation.resume(returning: .success(nil))
 
                     case .failure(let error):
-                        unsafe continuation.resume(throwing: error)
+                        unsafe continuation.resume(returning: .failure(error))
                     }
-                    unsafe remaining.resumeAllWithNil()
+                    unsafe Self.finish(remaining)
                 } else {
                     state = .terminal(completion.failure)
                     unsafe lock.unlock()
@@ -84,7 +84,7 @@
             case .terminal:
                 let pending = unsafe self.pending.take()
                 unsafe lock.unlock()
-                unsafe pending.resumeAllWithNil()
+                unsafe Self.finish(pending)
             }
         }
 
@@ -94,17 +94,17 @@
             guard case .subscribed(let subscription) = state else {
                 state = .terminal(nil)
                 unsafe lock.unlock()
-                unsafe pending.resumeAllWithNil()
+                unsafe Self.finish(pending)
                 return
             }
             state = .terminal(nil)
             unsafe lock.unlock()
             subscription.cancel()
-            unsafe pending.resumeAllWithNil()
+            unsafe Self.finish(pending)
         }
 
-        func next() async throws -> Input? {
-            return unsafe try await withUnsafeThrowingContinuation { continuation in
+        func next() async throws(Failure) -> Input? {
+            let result: Result<Input?, Failure> = unsafe await withUnsafeContinuation { continuation in
                 unsafe lock.lock()
                 switch state {
                 case .awaitingSubscription:
@@ -119,13 +119,22 @@
 
                 case .terminal(nil):
                     unsafe lock.unlock()
-                    unsafe continuation.resume(returning: nil)
+                    unsafe continuation.resume(returning: .success(nil))
 
                 case .terminal(let error?):
                     state = .terminal(nil)
                     unsafe lock.unlock()
-                    unsafe continuation.resume(throwing: error)
+                    unsafe continuation.resume(returning: .failure(error))
                 }
+            }
+            return try result.get()
+        }
+
+        private static func finish(
+            _ continuations: some Swift.Sequence<UnsafeContinuation<Result<Input?, Failure>, Never>>
+        ) {
+            for unsafe continuation in continuations {
+                unsafe continuation.resume(returning: .success(nil))
             }
         }
     }
@@ -135,7 +144,7 @@
         private enum State {
             case awaitingSubscription
             case subscribed(any Subscription)
-            case terminal(any Swift.Error?)
+            case terminal(Failure?)
         }
     }
 #endif
