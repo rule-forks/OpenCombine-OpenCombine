@@ -77,9 +77,7 @@ extension URLSession.OCombine.DataTaskPublisher {
     fileprivate class Inner<Downstream: Subscriber>: Subscription,
         CustomStringConvertible,
         CustomReflectable,
-        CustomPlaygroundDisplayConvertible,
-        // SAFETY: `lock` guards `parent`, `downstream`, `demand` and `task` after init.
-        @unchecked Sendable
+        CustomPlaygroundDisplayConvertible
     where
         Downstream.Input == (data: Data, response: URLResponse),
         Downstream.Failure == URLError
@@ -117,9 +115,11 @@ extension URLSession.OCombine.DataTaskPublisher.Inner {
             return
         }
         if self.task == nil {
+            // SAFETY: `lock` guards every access of `parent`, `downstream`, `demand` and `task` after init.
+            nonisolated(unsafe) let inner = self
             task = parent.session.dataTask(
                 with: parent.request,
-                completionHandler: { self.handleResponse(data: $0, response: $1, error: $2) }
+                completionHandler: { unsafe inner.handleResponse(data: $0, response: $1, error: $2) }
             )
         }
         self.demand += demand
