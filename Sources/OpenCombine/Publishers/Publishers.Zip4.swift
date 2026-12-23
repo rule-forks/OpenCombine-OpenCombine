@@ -1,7 +1,7 @@
 // swiftlint:disable large_tuple
 
-#if canImport(COpenCombineHelpers)
-    import COpenCombineHelpers
+#if canImport(OpenCombine_Helpers_Shims)
+    import OpenCombine_Helpers_Shims
 #endif
 
 extension Publishers {
