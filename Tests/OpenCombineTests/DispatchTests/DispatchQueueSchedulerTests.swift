@@ -24,7 +24,7 @@ final class DispatchQueueSchedulerTests: XCTestCase {
 
     func testSchedulerTimeTypeDistance() {
         let time1 = Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 10000))
-        let time2 = Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 10431))
+        let time2 = Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 10375))
         let distantFuture = Scheduler.SchedulerTimeType(.distantFuture)
         let notSoDistantFuture = Scheduler.SchedulerTimeType(
             DispatchTime(
@@ -37,8 +37,8 @@ final class DispatchQueueSchedulerTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(time1.distance(to: time2), .nanoseconds(431))
-        XCTAssertEqual(time2.distance(to: time1), .nanoseconds(-431))
+        XCTAssertEqual(time1.distance(to: time2), .nanoseconds(375))
+        XCTAssertEqual(time2.distance(to: time1), .nanoseconds(-375))
 
         XCTAssertEqual(time1.distance(to: distantFuture), .nanoseconds(.max))
         XCTAssertEqual(distantFuture.distance(to: time1), .nanoseconds(.max))
@@ -50,10 +50,13 @@ final class DispatchQueueSchedulerTests: XCTestCase {
         XCTAssertEqual(time2.distance(to: notSoDistantFuture), .nanoseconds(.max))
         XCTAssertEqual(notSoDistantFuture.distance(to: time2), .nanoseconds(.max))
 
+        // arm64 Darwin counts in ticks of 125/3 ns, where Int.max ns overflows to distantFuture.
+        #if !(canImport(Darwin) && arch(arm64))
         XCTAssertEqual(time1.distance(to: int64max), .nanoseconds(.max - 10000))
         XCTAssertEqual(int64max.distance(to: time1), .nanoseconds(-(.max - 10000)))
-        XCTAssertEqual(time2.distance(to: int64max), .nanoseconds(.max - 10431))
-        XCTAssertEqual(int64max.distance(to: time2), .nanoseconds(-(.max - 10431)))
+        XCTAssertEqual(time2.distance(to: int64max), .nanoseconds(.max - 10375))
+        XCTAssertEqual(int64max.distance(to: time2), .nanoseconds(-(.max - 10375)))
+        #endif
 
         XCTAssertEqual(distantFuture.distance(to: distantFuture), .nanoseconds(0))
         XCTAssertEqual(notSoDistantFuture.distance(to: notSoDistantFuture),
@@ -64,14 +67,14 @@ final class DispatchQueueSchedulerTests: XCTestCase {
     func testSchedulerTimeTypeAdvanced() {
         let time = Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 10000))
         let beginningOfTime = Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 1))
-        let stride1 = Scheduler.SchedulerTimeType.Stride.nanoseconds(431)
-        let stride2 = Scheduler.SchedulerTimeType.Stride.nanoseconds(-220)
+        let stride1 = Scheduler.SchedulerTimeType.Stride.nanoseconds(375)
+        let stride2 = Scheduler.SchedulerTimeType.Stride.nanoseconds(-250)
 
         XCTAssertEqual(time.advanced(by: stride1),
-                       Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 10431)))
+                       Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 10375)))
 
         XCTAssertEqual(time.advanced(by: stride2),
-                       Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 9780)))
+                       Scheduler.SchedulerTimeType(.init(uptimeNanoseconds: 9750)))
 
         XCTAssertEqual(time.advanced(by: .nanoseconds(.max)).dispatchTime,
                        .distantFuture)
@@ -190,11 +193,21 @@ final class DispatchQueueSchedulerTests: XCTestCase {
         XCTAssertEqual(makeStride(.nanoseconds(1)).magnitude, 1)
         XCTAssertEqual(makeStride(.nanoseconds(3)).magnitude, 3)
         XCTAssertEqual(makeStride(.nanoseconds(8)).magnitude, 8)
+        // arm64 Darwin keeps a whole number of ticks, so only multiples of 125 ns come back unchanged.
+        #if canImport(Darwin) && arch(arm64)
+        let wholeTicks = maxNanoseconds - maxNanoseconds % 125
+        XCTAssertEqual(makeStride(.nanoseconds(125)).magnitude, 125)
+        XCTAssertEqual(makeStride(.nanoseconds(250)).magnitude, 250)
+        XCTAssertEqual(makeStride(.nanoseconds(375)).magnitude, 375)
+        XCTAssertEqual(makeStride(.nanoseconds(625)).magnitude, 625)
+        XCTAssertEqual(makeStride(.nanoseconds(wholeTicks)).magnitude, wholeTicks)
+        #else
         XCTAssertEqual(makeStride(.nanoseconds(17)).magnitude, 17)
         XCTAssertEqual(makeStride(.nanoseconds(33)).magnitude, 33)
         XCTAssertEqual(makeStride(.nanoseconds(57)).magnitude, 57)
         XCTAssertEqual(makeStride(.nanoseconds(128)).magnitude, 128)
         XCTAssertEqual(makeStride(.nanoseconds(maxNanoseconds)).magnitude, maxNanoseconds)
+        #endif
 
         XCTAssertEqual(makeStride(.microseconds(-128)).magnitude, -128_000)
         XCTAssertEqual(makeStride(.microseconds(-57)).magnitude, -57_000)
