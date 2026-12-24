@@ -48,6 +48,10 @@ On Linux with Swift 6.4, `swift test` builds and runs OpenCombine's tests except
 
 `rule codes fork oracle` runs OpenCombine's tests against this package. It counts a test that fails at OpenCombine 0.14.0 too apart, and fails on every other one.
 
+## What differs from OpenCombine
+
+- added `OpenCombine.ImmediateScheduler`: it conforms to `Sendable` and the `SendableMetatype` that comes with it, which OpenCombine 0.14.0 does not declare. The package builds in Swift 6 mode, where the public `static let shared` needs it. Code written against OpenCombine still builds.
+
 ## License
 
 This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, documentation and code of OpenCombine are Sergej Jaskiewicz's and OpenCombine's contributors', under the MIT licence in `LICENSE-MIT`.
