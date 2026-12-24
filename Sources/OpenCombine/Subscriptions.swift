@@ -2,12 +2,11 @@ public enum Subscriptions {}
 
 extension Subscriptions {
 
-    public static var empty: any Subscription { _EmptySubscription.singleton }
+    public static var empty: any Subscription { unsafe _EmptySubscription.singleton }
 }
 
 extension Subscriptions {
     fileprivate struct _EmptySubscription: Subscription,
-        Sendable,
         CustomStringConvertible,
         CustomReflectable,
         CustomPlaygroundDisplayConvertible
@@ -23,7 +22,8 @@ extension Subscriptions._EmptySubscription {
 
     fileprivate func cancel() {}
 
-    fileprivate static let singleton = Subscriptions._EmptySubscription()
+    // SAFETY: an immutable value, made once; its only stored property is a `let` identifier.
+    nonisolated(unsafe) fileprivate static let singleton = Subscriptions._EmptySubscription()
 
     fileprivate var description: String { return "Empty" }
 

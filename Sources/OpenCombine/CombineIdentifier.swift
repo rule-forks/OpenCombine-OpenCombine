@@ -11,7 +11,7 @@
     }
 #endif
 
-public struct CombineIdentifier: Hashable, CustomStringConvertible, Sendable {
+public struct CombineIdentifier: Hashable, CustomStringConvertible {
 
     private let rawValue: UInt64
 
