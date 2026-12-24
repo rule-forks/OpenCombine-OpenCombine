@@ -935,7 +935,14 @@ final class PublisherConcurrencyTests: XCTestCase {
 
     func testThrowingFailNonZeroDemand() async throws {
         // Make sure Inner doesn't save the error in its state if there is some demand.
-        let subscription = CustomSubscription()
+        // Each task waits for the request it depends on: a timed wait let a busy
+        // machine send the completion before the second value was asked for.
+        let (firstRequest, firstRequested) = AsyncStream.makeStream(of: Void.self)
+        let (bothRequests, requested) = AsyncStream.makeStream(of: Void.self)
+        let subscription = CustomSubscription(onRequest: { _ in
+            firstRequested.yield()
+            requested.yield()
+        })
         let publisher = CustomPublisherBase<Int, RefError>(subscription: subscription)
 
         let asyncPublisher = publisher.values
@@ -956,7 +963,8 @@ final class PublisherConcurrencyTests: XCTestCase {
                 }
             }
             group.addTask {
-                try await Task.sleep(nanoseconds: 10_000_000)
+                var requests = firstRequest.makeAsyncIterator()
+                _ = await requests.next()
                 let value = try await asyncIterator.next()
                 XCTAssertNil(value)
                 numberOfTasksFinished += 1
@@ -964,7 +972,9 @@ final class PublisherConcurrencyTests: XCTestCase {
 
             group.addTask {
                 // Send completion _after_ we request some values.
-                try await Task.sleep(nanoseconds: 20_000_000)
+                var requests = bothRequests.makeAsyncIterator()
+                _ = await requests.next()
+                _ = await requests.next()
                 publisher.send(completion: .failure(RefError(onDeinit: onDeinit)))
                 numberOfTasksFinished += 1
             }
