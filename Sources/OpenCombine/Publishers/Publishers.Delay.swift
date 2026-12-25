@@ -1,5 +1,3 @@
-import Product_Macro
-
 #if canImport(OpenCombine_Helpers_Shims)
     import OpenCombine_Helpers_Shims
 #endif
@@ -24,7 +22,6 @@ extension Publisher {
 
 extension Publishers {
 
-    @Memberwise
     public struct Delay<Upstream: Publisher, Context: Scheduler>: Publisher {
         public let upstream: Upstream
 
@@ -34,8 +31,21 @@ extension Publishers {
 
         public let scheduler: Context
 
-        @Default(nil)
         public let options: Context.SchedulerOptions?
+
+        public init(
+            upstream: Upstream,
+            interval: Context.SchedulerTimeType.Stride,
+            tolerance: Context.SchedulerTimeType.Stride,
+            scheduler: Context,
+            options: Context.SchedulerOptions? = nil
+        ) {
+            self.upstream = upstream
+            self.interval = interval
+            self.tolerance = tolerance
+            self.scheduler = scheduler
+            self.options = options
+        }
     }
 }
 

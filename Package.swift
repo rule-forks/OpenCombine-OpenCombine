@@ -38,8 +38,7 @@ let package = Package(
         .library(name: "OpenCombineShim", targets: ["OpenCombineShim"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
-        .package(url: "https://github.com/rule-codes/ownership", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ownership", branch: "main")
     ],
     targets: [
         .target(name: "OpenCombine Helpers Shims"),
@@ -51,7 +50,6 @@ let package = Package(
                     condition: .when(platforms: platformsWithoutWASI)
                 ),
                 .product(name: "Ownership", package: "ownership"),
-                .product(name: "Product Macro", package: "product"),
             ],
             swiftSettings: [.define("WASI", .when(platforms: [.wasi]))]
         ),
