@@ -1,3 +1,5 @@
+import Product_Macro
+
 #if canImport(OpenCombine_Helpers_Shims)
     import OpenCombine_Helpers_Shims
 #endif
@@ -22,6 +24,7 @@ extension Publisher {
 
 extension Publishers {
 
+    @Memberwise
     public struct Timeout<Upstream: Publisher, Context: Scheduler>: Publisher {
         public let upstream: Upstream
 
@@ -32,20 +35,6 @@ extension Publishers {
         public let options: Context.SchedulerOptions?
 
         public let customError: (() -> Upstream.Failure)?
-
-        public init(
-            upstream: Upstream,
-            interval: Context.SchedulerTimeType.Stride,
-            scheduler: Context,
-            options: Context.SchedulerOptions?,
-            customError: (() -> Publishers.Timeout<Upstream, Context>.Failure)?
-        ) {
-            self.upstream = upstream
-            self.interval = interval
-            self.scheduler = scheduler
-            self.options = options
-            self.customError = customError
-        }
     }
 }
 
