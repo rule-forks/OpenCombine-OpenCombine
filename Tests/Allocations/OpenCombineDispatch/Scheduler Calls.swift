@@ -1,6 +1,7 @@
 #if (os(macOS) || os(Linux)) && !DEBUG
     import Benchmark
     import Dispatch
+    import Foundation
     import OpenCombine
     import OpenCombineDispatch
     import Testing
@@ -60,6 +61,21 @@
             }
             Self.record("DispatchQueue.schedule(after:interval:tolerance:options:_:)", expected: 0) {
                 queue.schedule(after: date, interval: .seconds(3600), tolerance: .seconds(1), options: nil) {}.cancel()
+            }
+        }
+
+        @Testing::Test
+        func `a dispatch time is coded`() throws {
+            let time = DispatchQueue.OCombine.SchedulerTimeType(.now())
+            let encoded = try JSONEncoder().encode(time)
+            Self.record("DispatchQueue.OCombine.SchedulerTimeType.encode(to:)", expected: 0) {
+                Benchmark.consume(try? JSONEncoder().encode(time))
+            }
+            Self.record("DispatchQueue.OCombine.SchedulerTimeType.init(from:)", expected: 0) {
+                Benchmark.consume(try? JSONDecoder().decode(DispatchQueue.OCombine.SchedulerTimeType.self, from: encoded))
+            }
+            Self.record("DispatchQueue.OCombine.SchedulerTimeType.Stride.init(__guessFromUnknown:)", expected: 0) {
+                Benchmark.consume(DispatchQueue.OCombine.SchedulerTimeType.Stride(__guessFromUnknown: .seconds(1)))
             }
         }
     }
