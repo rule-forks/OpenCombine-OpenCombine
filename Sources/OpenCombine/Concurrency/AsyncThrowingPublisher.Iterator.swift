@@ -19,9 +19,9 @@
 
         @concurrent public mutating func next() async throws -> Element? {
             return try await withTaskCancellationHandler(
-                operation: { [inner] in try await inner.next() },
+                operation: { [inner] in await inner.next() },
                 onCancel: { [inner] in inner.cancel() }
-            )
+            ).get()
         }
     }
 #endif

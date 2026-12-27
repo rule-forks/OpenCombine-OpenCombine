@@ -103,8 +103,8 @@
             unsafe Self.finish(pending)
         }
 
-        func next() async throws(Failure) -> Input? {
-            let result: Result<Input?, Failure> = unsafe await withUnsafeContinuation { continuation in
+        func next() async -> Result<Input?, Failure> {
+            unsafe await withUnsafeContinuation { continuation in
                 unsafe lock.lock()
                 switch state {
                 case .awaitingSubscription:
@@ -127,7 +127,6 @@
                     unsafe continuation.resume(returning: .failure(error))
                 }
             }
-            return try result.get()
         }
 
         private static func finish(
