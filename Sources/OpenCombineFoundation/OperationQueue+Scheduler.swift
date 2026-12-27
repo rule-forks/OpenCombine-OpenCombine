@@ -26,8 +26,7 @@ extension OperationQueue.OCombine {
         _ action: @escaping () -> Void
     ) {
         // SAFETY: handed to one operation, which runs it once; this function never calls it.
-        nonisolated(unsafe) let action = action
-        let op = BlockOperation(block: { unsafe action() })
+        let op = BlockOperation(block: unsafe sendable(action))
         queue.addOperation(op)
     }
 
@@ -190,9 +189,15 @@ extension OperationQueue.OCombine.DelayReadyOperation {
         return operation
     }
 
+    private struct Released {
+        let action: (() -> Void)?
+        let queue: OperationQueue?
+        let context: CancellationContext?
+    }
+
     private func release() {
         unsafe stateLock.lock()
-        let released = (action.take(), queue.take(), context.take())
+        let released = Released(action: action.take(), queue: queue.take(), context: context.take())
         unsafe stateLock.unlock()
         withExtendedLifetime(released) {}
     }

@@ -84,8 +84,7 @@ extension RunLoop {
             CFRunLoopPerformBlock(getCFRunLoop(), CFRunLoopMode.defaultMode.rawValue, block)
         #else
             // SAFETY: handed to the run loop, which runs it once; this function never calls it.
-            nonisolated(unsafe) let block = block
-            perform { unsafe block() }
+            perform(unsafe sendable(block))
         #endif
     }
 }

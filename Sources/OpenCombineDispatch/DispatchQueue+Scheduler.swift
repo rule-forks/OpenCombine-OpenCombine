@@ -16,6 +16,19 @@ extension DispatchQueue {
     }
 }
 
+private struct Unsent {
+    var action: () -> Void
+}
+
+private struct Sent {
+    var action: @Sendable () -> Void
+}
+
+@unsafe
+private func sendable(_ action: @escaping () -> Void) -> @Sendable () -> Void {
+    unsafe unsafeBitCast(Unsent(action: action), to: Sent.self).action
+}
+
 extension DispatchQueue.OCombine {
     public var minimumTolerance: SchedulerTimeType.Stride {
         return .nanoseconds(0)
@@ -31,12 +44,12 @@ extension DispatchQueue.OCombine {
     ) {
         let options = options ?? .init()
         // SAFETY: handed to the queue, which runs it once; this function never calls it.
-        nonisolated(unsafe) let action = action
+        let action = unsafe sendable(action)
         queue.async(
             group: options.group,
             qos: options.qos,
             flags: options.flags,
-            execute: { unsafe action() }
+            execute: action
         )
     }
 
@@ -48,12 +61,12 @@ extension DispatchQueue.OCombine {
     ) {
         let options = options ?? .init()
         // SAFETY: handed to the queue, which runs it once; this function never calls it.
-        nonisolated(unsafe) let action = action
+        let action = unsafe sendable(action)
         queue.asyncAfter(
             deadline: date.dispatchTime,
             qos: options.qos,
             flags: options.flags,
-            execute: { unsafe action() }
+            execute: action
         )
     }
 
@@ -67,12 +80,12 @@ extension DispatchQueue.OCombine {
         let options = options ?? .init()
         // SAFETY: only the timer source's event handler calls it, and a source never runs its handler
         // concurrently with itself; this function never calls it.
-        nonisolated(unsafe) let action = action
+        let action = unsafe sendable(action)
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.setEventHandler(
             qos: options.qos,
             flags: options.flags,
-            handler: { unsafe action() }
+            handler: action
         )
         timer.schedule(
             deadline: date.dispatchTime,
