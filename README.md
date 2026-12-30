@@ -1,8 +1,8 @@
 # OpenCombine-OpenCombine
 
-Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
+A fork of [OpenCombine/OpenCombine](https://github.com/OpenCombine/OpenCombine) 0.14.0: its API over rule.codes' packages. Not affiliated with OpenCombine.
 
-A fork of `OpenCombine/OpenCombine`. Not affiliated with `OpenCombine`.
+The original is the work of OpenCombine, under the MIT licence, and is available at the link above. Its code in this fork keeps that licence and its notice (`LICENSE-MIT`). rule.codes' own code is under the AGPL 3.0 only, so the package as a whole is under the AGPL 3.0 (`LICENSE`), or under the [commercial licence](https://rule.codes/licence), which is not on sale yet.
 
 The API of [OpenCombine](https://github.com/OpenCombine/OpenCombine) 0.14.0, over rule.codes.
 
@@ -61,6 +61,11 @@ On Linux with Swift 6.4, `swift test` builds and runs OpenCombine's tests except
 
 - added `OpenCombine.ImmediateScheduler`: it conforms to `Sendable` and the `SendableMetatype` that comes with it, which OpenCombine 0.14.0 does not declare. The package builds in Swift 6 mode, where the public `static let shared` needs it. Code written against OpenCombine still builds.
 
+## Notice
+
+The names, documentation and code of OpenCombine are Sergej Jaskiewicz's and OpenCombine's contributors', under the MIT licence in `LICENSE-MIT`.
+
 ## License
 
-This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The names, documentation and code of OpenCombine are Sergej Jaskiewicz's and OpenCombine's contributors', under the MIT licence in `LICENSE-MIT`.
+- rule.codes' own code: the AGPL 3.0 only (`LICENSE`), or the [commercial licence](https://rule.codes/licence), which is not on sale yet.
+- The original's code: the MIT licence (`LICENSE-MIT`).
